@@ -1,28 +1,13 @@
-// Flag-gated dispatcher shim for the Rust backend.
+// Domain query dispatcher for the Rust backend.
 //
-// Each exported query function in this directory gains an optional
-// `caller?: InternalCaller`. When the caller is passed AND the
-// `use_rust_backend_<domain>` flag is on for that caller, the query
-// forwards to the Rust service; otherwise it falls through to the
-// existing SQL. Routes stay untouched in the parity-window commit;
-// threading `caller` through is a follow-up pass per route.
-//
-// The flag check is cached for 30 s per `(user, company, flag)` so
-// a request handler that fans out across many queries pays the HMAC
-// roundtrip once, not N times. Cache is in-process; a redeploy or
-// `/admin/flags` toggle is reflected on the next 30 s window.
-//
-// Failures (Rust unreachable, HMAC rejected, flag endpoint down) must
-// NOT block the SQL path — this shim returns `false` on any error and
-// logs via `logger.warn` with throttling so a quiet Rust pod doesn't
-// flood logs.
+// Every exported function in this file forwards directly to the Rust
+// service via `internalFetch` using a required `InternalCaller`.
+// There is no local SQL fallback.
 
 // NOTE: api-client.ts imports `$env/dynamic/private` at module load, which
 // vitest can't resolve (its config only aliases `$lib`). To keep the test
-// loader happy when the flag is off (caller omitted → Rust path never taken),
-// we type-only import the types and lazy-load the runtime module inside the
-// functions that actually hit the wire. Routes still get the same ergonomics;
-// test suites that transitively import orders.ts no longer explode.
+// loader happy, we type-only import the types and lazy-load the runtime
+// module inside the functions that actually hit the wire.
 import type { InternalCaller } from '$lib/server/api-client';
 import { ConflictError } from '$lib/server/errors';
 import type {
