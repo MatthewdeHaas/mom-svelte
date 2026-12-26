@@ -124,7 +124,6 @@ impl Config {
             .and_then(|v| v.parse().ok())
             .unwrap_or(8080);
 
-
         Ok(Self {
             port,
             database_url,
