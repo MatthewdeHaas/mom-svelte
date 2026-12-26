@@ -344,7 +344,10 @@ jobs:
 
   e2e:
     name: E2E Tests
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest moved to 26.04, which Playwright 1.60 does not
+    # support for `install chromium --with-deps`. Revisit when Playwright
+    # adds support.
+    runs-on: ubuntu-24.04
     needs: [ci, rust-ci, build-api]
 
     services:
