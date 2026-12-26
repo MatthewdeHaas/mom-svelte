@@ -239,16 +239,12 @@ jobs:
         with:
           skip-pattern: ${{ env.SKIP_UNIVERSAL }}
 
-      - name: Free disk space
+      - name: Reclaim runner disk space        
         if: steps.gate.outputs.run == 'true'
-        uses: jlumbroso/free-disk-space@main
-        with:
-          tool-cache: true
-          android: true
-          dotnet: true
-          haskell: true
-          large-packages: false
-          swap-storage: false
+        run: |
+            df -h /
+            sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache
+            df -h /
 
       - name: Install Nix
         if: steps.gate.outputs.run == 'true'
