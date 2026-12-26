@@ -27,29 +27,12 @@ name: Release
 on:
   push:
     branches: [main]
-    # Deploy-only + docs-only changes don't need a new image.
-    # Mirrors ci.yaml's filter so paired PRs on both lanes agree.
     paths-ignore:
-      - '.github/workflows/deploy.yaml'
       - 'docs/**'
       - '**.md'
   workflow_dispatch:
 
 jobs:
-  # ---------------------------------------------------------------
-  # GHCR publish jobs. Two tags per service:
-  #   - :latest   — moved on every main push
-  #   - :<sha>    — immutable, for rollback via workflow_dispatch
-  #                 of deploy.yaml pointed at an older SHA
-  #
-  # Railway is configured (dashboard, per service) to pull from
-  # ghcr.io/matthewdehaas/<name>:latest. `deploy.yaml` pins the
-  # deployment to `:<sha>` after this workflow completes.
-  #
-  # Retention: untagged (orphaned) versions are pruned. Tagged versions
-  # (`:latest`, `:<sha>`) are kept forever; see the prune steps below.
-  # ---------------------------------------------------------------
-
   build-rust-image:
     name: Build & push Rust API image
     runs-on: ubuntu-latest
@@ -61,27 +44,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
 
-      - name: Free disk space
-        uses: jlumbroso/free-disk-space@main
-        with:
-          tool-cache: true
-          android: true
-          dotnet: true
-          haskell: true
-          large-packages: false
-          swap-storage: false
-
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@main
 
       - name: Magic Nix Cache
         uses: DeterminateSystems/magic-nix-cache-action@main
 
-      # The image is built entirely by Nix: `.#api-image` wraps
-      # `.#api-static` (static-musl, no ELF interpreter, so it runs in
-      # any base) in a layered image with cacert. No cargo or docker
-      # build runs in this job, so the artifact is exactly what
-      # `nix build` produced.
       - name: Build layered OCI image via Nix
         run: nix build .#api-image --print-build-logs
 
@@ -92,8 +60,6 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # `result` is a tarball produced by buildLayeredImage. `docker load`
-      # tags it as mom-rust-api:nix; we retag and push the two GHCR tags.
       - name: Load, tag, and push
         run: |
           docker load < result
@@ -103,19 +69,6 @@ jobs:
           docker push "$IMG:latest"
           docker push "$IMG:${GITHUB_SHA}"
 
-      # Delete only untagged (orphaned) versions. We previously ran
-      # with `delete-only-untagged-versions: false` + `min-versions-to-keep: 10`,
-      # which deleted tagged versions too — relying on "newest 10 by
-      # creation keeps :latest and the fresh :<sha>." That assumption
-      # broke on 2026-10-16: the just-pushed version for
-      # 75491cf535542d4125aa1d953520ae1545b2ea65 was pruned seconds
-      # after push, and Deploy 404'd pulling the image. Likely cause:
-      # when GHCR indexes a just-pushed version, its `created_at` can
-      # momentarily lag older versions, so "newest N by creation" can
-      # exclude the fresh push. Switching to tagged-safe prune: tagged
-      # versions are kept forever; only orphan untagged layer-manifests
-      # get collected. GHCR storage grows linearly with pushes — fine
-      # for this 2-service repo for the foreseeable future.
       - name: Prune old GHCR versions
         uses: actions/delete-package-versions@v5
         with:
@@ -157,7 +110,6 @@ jobs:
           cache-from: type=gha,scope=svelte-image
           cache-to: type=gha,mode=max,scope=svelte-image
 
-      # Tagged-safe prune — see build-rust-image's prune step for why.
       - name: Prune old GHCR versions
         uses: actions/delete-package-versions@v5
         with:

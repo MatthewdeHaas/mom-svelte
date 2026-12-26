@@ -44,6 +44,11 @@ on:
     types: [completed]
     branches: [main]
   workflow_dispatch:
+    inputs:
+      image_sha:
+        description: 'Image SHA to deploy (must have a published release, e.g. a commit whose Release run succeeded). Empty = this commit. Use for rollback.'
+        required: false
+        default: ''
 
 concurrency:
   group: deploy-production
@@ -85,7 +90,7 @@ jobs:
     #     on the publish side, so the last 10 pushes are always
     #     reachable.
     env:
-      IMAGE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      IMAGE_SHA: ${{ inputs.image_sha || github.event.workflow_run.head_sha || github.sha }}
 
     steps:
       # Resolve the service ID for this matrix entry via Railway's
@@ -175,6 +180,20 @@ jobs:
           fi
           # Always return 0; this step is diagnostic.
           exit 0
+
+      # Fail before touching Railway if the image tag was never published.
+      # Pointing a service at a missing tag leaves it unable to start a new
+      # container (seen with ab9527ee: deploy-only commit, no Release run).
+      - name: Verify image exists in GHCR
+        env:
+          IMAGE: ${{ matrix.image_repo }}:${{ env.IMAGE_SHA }}
+        run: |
+          set -euo pipefail
+          docker manifest inspect "$IMAGE" >/dev/null || {
+            echo "::error::$IMAGE not found in GHCR. Pick a SHA whose Release run succeeded."
+            exit 1
+          }
+          echo "Verified $IMAGE"
 
       # Force-set the service source to the GHCR image URL. Idempotent:
       # if the source is already correct this is a no-op; if dashboard
