@@ -3,7 +3,6 @@ resolver = "2"
 members = [
     "crates/domain",
     "crates/db",
-    "crates/flags",
     "crates/excel",
     "crates/pdf",
     "crates/api",

@@ -39,7 +39,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use dashmap::DashMap;
-use domain::{FlagContext, Role};
+use domain::Role;
 use hmac::{Hmac, Mac};
 use sha2::Sha256;
 use subtle::ConstantTimeEq;
@@ -160,16 +160,6 @@ pub struct AuthCtx {
     pub user_id: String,
     pub role: Role,
     pub company_id: Option<Uuid>,
-}
-
-impl AuthCtx {
-    pub fn to_flag_context(&self) -> FlagContext {
-        FlagContext {
-            user_id: self.user_id.clone(),
-            role: self.role,
-            company_id: self.company_id,
-        }
-    }
 }
 
 // ---------------------------------------------------------------
