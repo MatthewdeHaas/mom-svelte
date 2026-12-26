@@ -94,7 +94,7 @@ jobs:
         if: steps.gate.outputs.run == 'true'
         uses: actions/setup-node@v6
         with:
-          node-version: 22
+          node-version: 26
 
       - name: Setup pnpm
         if: steps.gate.outputs.run == 'true'
@@ -245,7 +245,7 @@ jobs:
         if: steps.gate.outputs.run == 'true'
         uses: actions/setup-node@v6
         with:
-          node-version: 22
+          node-version: 26
 
       - name: Setup pnpm
         if: steps.gate.outputs.run == 'true'
@@ -271,10 +271,6 @@ jobs:
       - name: Install dependencies
         if: steps.gate.outputs.run == 'true'
         run: pnpm install --frozen-lockfile
-
-      - name: Sync migrations into Rust crate
-        if: steps.gate.outputs.run == 'true'
-        run: pnpm run rust:sync-migrations
 
       # Seed the schema that cargo test's integration tests run
       # against. Uses `sqlx migrate run` directly (sqlx-cli is in the
@@ -405,7 +401,6 @@ jobs:
   #             meals, recipes, validate, normalise)
   #   - pdf    (determinism)
   #   - domain (import, recipes)
-  #   - flags-tui (emit render body — integration test, no DB)
   #
   # Duplication vs `rust-ci --workspace`: intentional. `rust-unit` is
   # the fast signal; `rust-ci` is the coverage gate. Deduplicating
@@ -451,15 +446,15 @@ jobs:
       # expansion. Even though these pure unit tests never touch the
       # DB, `cargo test -p excel` compiles the `db` crate as a
       # transitive dep (via `domain` → `db`), so the macro fires and
-      # fails without the migrations directory present. The sync
-      # script copies `scripts/migrations/*` into
-      # `admin-operations-rust/migrations/` (gitignored). Mirrors the
-      # Node + pnpm + install + sync-migrations block `rust-ci` uses.
+      # fails without the migrations directory present. Migrations
+      # are tracked at `admin-operations-rust/migrations/`, so no sync
+      # step is needed. Mirrors the Node + pnpm + install block
+      # `rust-ci` uses.
       - name: Setup Node
         if: steps.gate.outputs.run == 'true'
         uses: actions/setup-node@v6
         with:
-          node-version: 22
+          node-version: 26
 
       - name: Setup pnpm
         if: steps.gate.outputs.run == 'true'
@@ -486,10 +481,6 @@ jobs:
         if: steps.gate.outputs.run == 'true'
         run: pnpm install --frozen-lockfile
 
-      - name: Sync migrations into Rust crate
-        if: steps.gate.outputs.run == 'true'
-        run: pnpm run rust:sync-migrations
-
       # `cargo nextest run` instead of `cargo test`: parallel execution
       # and far more readable failure output. Byte-equality asserts in
       # `determinism.rs` previously dumped unreadable `Vec<u8>` under
@@ -501,11 +492,6 @@ jobs:
         if: steps.gate.outputs.run == 'true'
         working-directory: admin-operations-rust
         run: nix develop ..#default --command cargo nextest run -p excel -p pdf -p domain --lib
-
-      - name: cargo nextest --test emit (flags-tui pure integration)
-        if: steps.gate.outputs.run == 'true'
-        working-directory: admin-operations-rust
-        run: nix develop ..#default --command cargo nextest run -p flags-tui --test emit
 
   e2e:
     name: E2E Tests
@@ -573,7 +559,7 @@ jobs:
         if: steps.gate.outputs.run == 'true'
         uses: actions/setup-node@v6
         with:
-          node-version: 22
+          node-version: 26
 
       - name: Setup pnpm
         if: steps.gate.outputs.run == 'true'
@@ -603,17 +589,6 @@ jobs:
       - name: Install Playwright browsers
         if: steps.gate.outputs.run == 'true'
         run: pnpm exec playwright install chromium --with-deps
-
-      # `crates/db` uses `sqlx::migrate!("./../../migrations")` which
-      # resolves to `admin-operations-rust/migrations/` — a gitignored
-      # directory populated at build time by this sync script. Without
-      # it, `cargo build` fails at macro-expansion with "error
-      # canonicalizing migration directory". The `rust-ci` job runs
-      # this sync too; e2e needs its own copy before the api binary
-      # runs.
-      - name: Sync migrations into Rust crate
-        if: steps.gate.outputs.run == 'true'
-        run: pnpm run rust:sync-migrations
 
       # Pull the Rust API binary built once by the `build-api` job
       # into the path Playwright's `webServer` block expects

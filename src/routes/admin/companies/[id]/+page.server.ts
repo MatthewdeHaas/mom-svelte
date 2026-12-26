@@ -27,7 +27,6 @@ import {
 } from '$lib/server/queries/_rust-dispatch';
 import { callerFromLocals } from '$lib/server/api-client';
 import { auth, sendInviteEmail } from '$lib/server/auth';
-import { pool } from '$lib/server/db';
 import { env } from '$env/dynamic/private';
 import { ConflictError } from '$lib/server/errors';
 import { parseFormData } from '$lib/server/form';

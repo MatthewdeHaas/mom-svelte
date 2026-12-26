@@ -1,45 +1,39 @@
-# Two-stage build for the SvelteKit app. Built in CI only — the
-# resulting image is pushed to GHCR and Railway pulls it from there.
-# See `.github/workflows/ci.yaml::build-svelte-image`.
-#
-# Stage 1 compiles the Svelte app to vanilla JS under `build/`.
-# Stage 2 ships a minimal Alpine + Node + pnpm with only prod deps.
-#
-# BETTER_AUTH_SECRET / BETTER_AUTH_URL are build-time placeholders so
-# Better Auth doesn't throw during SvelteKit's post-build SSR analysis.
-# The real values are injected by Railway at runtime and never enter
-# the pushed image.
+# Multi-stage SvelteKit production build (Node 26 LTS).
+# Placeholder auth env vars satisfy SSR build-time checks; real values are injected at runtime in Railway.
+
 
 # ---------- Builder ----------
-FROM node:22-alpine AS builder
+FROM node:26-alpine AS base
 WORKDIR /app
+# Node 25+ no longer ships Corepack, so install pnpm directly. Build stage only:
+# pnpm is not present in the runtime stage.
 RUN npm install -g pnpm@10
+
+FROM base AS deps
 COPY package.json pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile --ignore-scripts
+
+FROM deps AS builder
 COPY . .
 ARG BETTER_AUTH_SECRET=build-time-placeholder
 ARG BETTER_AUTH_URL=http://localhost:3000
-ENV BETTER_AUTH_SECRET=$BETTER_AUTH_SECRET
 ENV BETTER_AUTH_URL=$BETTER_AUTH_URL
+ENV BETTER_AUTH_SECRET=$BETTER_AUTH_SECRET
 RUN pnpm run build
 
+FROM deps AS prod-deps
+RUN pnpm prune --prod --ignore-scripts
+
+
 # ---------- Runtime ----------
-FROM node:22-alpine AS runtime
+FROM node:26-alpine AS runtime
 WORKDIR /app
-RUN npm install -g pnpm@10
-COPY --from=builder /app/build build/
-COPY --from=builder /app/package.json ./
-COPY --from=builder /app/pnpm-lock.yaml ./
-COPY --from=builder /app/scripts scripts/
-COPY --from=builder /app/tsconfig.json ./
-RUN pnpm install --frozen-lockfile --prod --ignore-scripts
+ENV NODE_ENV=production
+COPY --from=builder /app/build ./build
+COPY --from=builder /app/package.json ./package.json
+COPY --from=prod-deps /app/node_modules ./node_modules
 
 EXPOSE 3000
-# Post-Track-3-Step-6, Rust owns the data layer and runs its own
-# `sqlx::migrate!` on startup against the shared Postgres — this
-# container no longer runs the TS migrator in prod.
-#
-# `seed:admin` stays behind SEED_ADMIN=1 so a fresh environment can
-# opt in explicitly; the default no-ops to avoid a surprising write
-# on every rollout.
-CMD ["sh", "-c", "if [ \"${SEED_ADMIN:-0}\" = \"1\" ]; then pnpm run seed:admin; fi && node build"]
+# Seeding is NOT run at container start. Run it as an explicit one-off
+# against the target DB (see docs/ops.md): `pnpm seed:admin` from a dev shell.
+CMD ["node", "build"]

@@ -130,7 +130,7 @@
 
         devShells.default = pkgs.mkShell {
           packages = [ rustToolchain ] ++ (with pkgs; [
-            nodejs_22
+            nodejs_26
             pkg-config
             openssl
             sqlx-cli
