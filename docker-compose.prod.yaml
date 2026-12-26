@@ -1,15 +1,17 @@
 services:
   web:
+    image: ${WEB_IMAGE:-ghcr.io/matthewdehaas/mom-svelte:latest}
     build:
       context: .
-      dockerfile: Dockerfile
+      dockerfile: Dockerfile.prod
     restart: always
     ports:
       - "3000:3000"
     environment:
+      # The DB URL shouldn't be necessary. I don't want to be hitting the database from svlete if I don't need to. Auth might be an exception however 
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
-      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
       BETTER_AUTH_URL: ${BETTER_AUTH_URL}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
       RUST_API_URL: http://rust-api:8080
       INTERNAL_AUTH_SECRET: ${INTERNAL_AUTH_SECRET}
     depends_on:
@@ -24,13 +26,9 @@ services:
       timeout: 3s
       retries: 5
 
-  # Rust API — see admin-operations-rust/README.md.
-  # Build context is the repo root so the Dockerfile can COPY the
-  # canonical `scripts/migrations/` directory into the crate.
   rust-api:
-    build:
-      context: .
-      dockerfile: admin-operations-rust/Dockerfile
+    # Image only: built by Nix (`nix build .#api-image`) in release.yaml.
+    image: ${RUST_API_IMAGE:-ghcr.io/matthewdehaas/mom-rust-api:latest}
     restart: always
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
@@ -41,23 +39,20 @@ services:
       db:
         condition: service_healthy
     healthcheck:
-      # The runtime image is debian:bookworm-slim with ca-certificates
-      # only — no curl/wget. Hit /healthz via bash+/dev/tcp instead so
-      # the image stays minimal.
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf \"GET /healthz HTTP/1.0\\r\\n\\r\\n\" >&3 && grep -q \"200 OK\" <&3'"]
       interval: 10s
       timeout: 3s
       retries: 5
 
   db:
-    image: postgres:17
+    image: postgres:18
     restart: always
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 5s

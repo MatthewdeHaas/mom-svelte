@@ -7,8 +7,8 @@ architecture context in `docs/architecture.md`.
 
 Two Railway services from this repo, one shared Postgres:
 
-- **SvelteKit** (Node). `Dockerfile`. Public URL.
-- **Rust API** (`admin-operations-rust/Dockerfile`). Private only — not
+- **SvelteKit** (Node). `Dockerfile.prod`. Public URL.
+- **Rust API** (Nix-built OCI image, `.#api-image`). Private only — not
   publicly reachable; SvelteKit talks to it over the Railway private
   network.
 - **Postgres** — Railway's managed service in prod, Docker locally.
@@ -42,14 +42,13 @@ GitHub Actions → Railway. CI runs on every push to `main`
 `workflow_run` and ships both services in parallel.
 
 The workflow matrix is `[mom-svelte, Rust-API]`. For each service it
-runs `railway up --service <svc> --detach` — nothing else. Railway
-builds the image from the Dockerfile and swaps traffic once `/healthz`
+triggers a redeploy pinned to the commit SHA's GHCR image; Railway pulls
+that image (nothing is built on Railway) and swaps traffic once `/healthz`
 returns 200.
 
-Both Dockerfiles build from this repo on Railway's side. Build contexts
-are the repo root so each image can `COPY scripts/migrations` (see the
-"Migrations in prod" section — symlinks out of context would silently
-produce an empty sqlx migrator).
+Migrations are NOT copied into any runtime image: they
+are embedded into the `api` binary at Nix build time from
+`admin-operations-rust/migrations/` (see the "Migrations in prod" section).
 
 **Secrets live in Railway's dashboard, per service.** Edit them in the
 Railway UI (`striking-encouragement` → `mom-svelte` or `Rust-API` →
@@ -88,19 +87,20 @@ startup against the shared Postgres
 (`admin-operations-rust/crates/api/src/main.rs:30`). Ledger:
 `_sqlx_migrations` (SHA-384).
 
-The SvelteKit container no longer runs the TS migrator — its `CMD` only
-seeds the admin user (when `SEED_ADMIN=1`) and starts the Node server
-(`Dockerfile:36`). The TS migrator and its `migrations` (sha256) ledger
+The SvelteKit container no longer runs the TS migrator. Its `CMD` only
+starts the Node server (`Dockerfile.prod`, `CMD ["node", "build"]`). Admin
+seeding is NOT run at container start; it's an explicit one-off, e.g.
+`pnpm seed:admin` from a dev shell with `DATABASE_URL` pointing at the
+target DB. The TS migrator and its `migrations` (sha256) ledger
 remain live for dev/CI, where tests still rely on it.
 
 All migrations are idempotent (`CREATE TABLE IF NOT EXISTS`,
 `DO $$ ... to_regclass() ...`), so a fresh dev DB can run either
 migrator first with no divergence.
 
-Source of truth is `scripts/migrations/`. The Rust image gets a build-
-time **copy** (not symlink) via `admin-operations-rust/Dockerfile` —
-`sqlx::migrate!` embeds bytes at compile time, so a symlink out of the
-build context would silently produce an empty migrator.
+Source of truth is `admin-operations-rust/migrations/`. `sqlx::migrate!`
+embeds the bytes at compile time, so the directory must stay inside the
+`admin-operations-rust` crate tree (no symlinks out of it).
 
 ## Logs
 

@@ -68,13 +68,11 @@ cache.
 ## Local development
 
 `docker-compose up` brings both services up together with a shared
-secret from `.env`. The Rust container builds its own image per
-`admin-operations-rust/Dockerfile`.
+secret from `.env`. The Rust container image is built by Nix (`.#api-image`).
 
 For bare-metal Rust dev (faster incremental builds):
 
 ```sh
-pnpm rust:sync-migrations   # populate admin-operations-rust/migrations/
 cargo run --manifest-path admin-operations-rust/Cargo.toml --bin api
 ```
 

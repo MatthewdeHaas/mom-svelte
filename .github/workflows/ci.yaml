@@ -1,48 +1,19 @@
 name: CI
 
 on:
-  # PRs only. Image publish lives in release.yaml, which fires on
-  # push-to-main. Merging a PR no longer re-runs the test suite on
-  # identical code — branch protection (`main-protection` ruleset)
-  # ensures only PR-tested commits can reach main.
-  #
-  # NOTE: no `paths-ignore`. Branch protection requires 5 named checks,
-  # and `paths-ignore` would skip the workflow entirely → required
-  # checks never show up to be marked SUCCESS → PR permanently BLOCKED.
-  # Instead, each job calls the `.github/actions/path-gate` composite
-  # at the top and short-circuits real work on docs/workflow-only diffs.
-  # The job still reports SUCCESS, so branch protection is satisfied
-  # and the merge button unblocks. See `path-gate/action.yml`.
   pull_request:
     branches: [main]
   workflow_dispatch:
 
-# Skip patterns shared across jobs. Keep anchored at line-start.
-# Everything NOT in these patterns is "real work; must exercise":
-#   scripts/**, migrations/**, nix/**, flake.*, Dockerfile*,
-#   docker-compose*, railway.toml, .github/workflows/ci.yaml (self),
-#   .github/actions/** (gate logic itself).
 env:
-  # Behaviour-neutral: docs, repo-meta, deploy/release workflow files.
-  # Safe to skip on every required job.
   SKIP_UNIVERSAL: '^(docs/|.*\.md$|\.github/workflows/(deploy|release)\.yaml$|LICENSE$|\.gitignore$|\.editorconfig$|\.github/CODEOWNERS$|\.github/ISSUE_TEMPLATE/|\.github/PULL_REQUEST_TEMPLATE\.md$)'
-  # Universal + Node-only paths. Lets Rust jobs skip on Node-only PRs.
   SKIP_FOR_RUST: '^(docs/|.*\.md$|\.github/workflows/(deploy|release)\.yaml$|LICENSE$|\.gitignore$|\.editorconfig$|\.github/CODEOWNERS$|\.github/ISSUE_TEMPLATE/|\.github/PULL_REQUEST_TEMPLATE\.md$|src/|tests/|static/|package\.json$|pnpm-lock\.yaml$|svelte\.config\.js$|vite\.config\.ts$|playwright\.config\.ts$|tsconfig\.json$|tailwind\.config\.(js|ts|cjs)$|postcss\.config\.(js|ts|cjs)$)'
-  # Universal + Rust-only paths. Lets the Node `ci` job skip on
-  # Rust-only PRs. The Rust tree is self-contained — anything outside
-  # it that affects Rust (migrations, scripts) also legitimately needs
-  # Node exercising, so this is a safe superset.
   SKIP_FOR_NODE: '^(docs/|.*\.md$|\.github/workflows/(deploy|release)\.yaml$|LICENSE$|\.gitignore$|\.editorconfig$|\.github/CODEOWNERS$|\.github/ISSUE_TEMPLATE/|\.github/PULL_REQUEST_TEMPLATE\.md$|admin-operations-rust/)'
 
 jobs:
   ci:
     name: Typecheck & Test
     runs-on: ubuntu-latest
-    # Gates behind `build-api` so we can migrate via the Rust API binary
-    # (sole prod migrator — see `project_migration_architecture`). The
-    # Node migrator is gone; pulling in the Nix toolchain just to run
-    # sqlx-cli here would double this lane's wall-clock, so instead we
-    # download the artifact `build-api` already produced for `e2e`.
     needs: [build-api]
 
     services:
@@ -74,11 +45,6 @@ jobs:
       EMAIL_FROM: "Meals on the Move <noreply@test.internal>"
 
     steps:
-      # Local composite actions need the repo on disk before GitHub can
-      # load `action.yml`. The gate's own `fetch-depth: 0` checkout only
-      # runs after the action is resolved, so we do a shallow one here
-      # first. Idempotent: the gate's checkout overwrites with the full
-      # history it needs for base..head diffing.
       - name: Checkout (shallow, so path-gate action is on disk)
         uses: actions/checkout@v6
         with:
@@ -94,7 +60,7 @@ jobs:
         if: steps.gate.outputs.run == 'true'
         uses: actions/setup-node@v6
         with:
-          node-version: 22
+          node-version: 26
 
       - name: Setup pnpm
         if: steps.gate.outputs.run == 'true'
@@ -125,9 +91,6 @@ jobs:
         if: steps.gate.outputs.run == 'true'
         run: pnpm run lint:migrations
 
-      # Pull the Rust API binary (built once by `build-api`) and use it
-      # as the sole migrator. Same binary runs in prod → what passes
-      # here is what runs on Railway.
       - name: Download Rust API binary
         if: steps.gate.outputs.run == 'true'
         uses: actions/download-artifact@v4
@@ -188,53 +151,21 @@ jobs:
         with:
           skip-pattern: ${{ env.SKIP_FOR_RUST }}
 
-      # ubuntu-latest ships with ~14 GB free. The Nix store (dep layer
-      # ~5–6 GB) + the cargo test `target/` dir (~4–5 GB with every
-      # workspace test binary in debug mode) + apt caches blow past
-      # that on first cold run — the runner's own worker fails to
-      # write its diagnostic log and the job dies before step logs
-      # upload (seen in run 38630081642). This step removes dotnet,
-      # Haskell, Android SDK, hostedtoolcache (~30 GB reclaimed in
-      # ~60s). Required until the Nix cache is warm enough that we
-      # don't need both deps-in-store AND deps-in-target coexisting.
-      - name: Free disk space
+      - name: Reclaim runner disk space        
         if: steps.gate.outputs.run == 'true'
-        uses: jlumbroso/free-disk-space@main
-        with:
-          tool-cache: true
-          android: true
-          dotnet: true
-          haskell: true
-          large-packages: false
-          swap-storage: false
+        run: |
+            df -h /
+            sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache
+            df -h /
 
-      # Nix Tier 2: the flake is the single source of toolchain truth
-      # for Rust (rustc, cargo, clippy, rustfmt) and sqlx-cli. No more
-      # `actions-rust-lang/setup-rust-toolchain` + `cargo install sqlx-cli`
-      # drift between local and CI.
       - name: Install Nix
         if: steps.gate.outputs.run == 'true'
         uses: DeterminateSystems/nix-installer-action@main
 
-      # Free, zero-config GHA cache for Nix store paths. First run builds
-      # cold (~5–6 min for the Rust dep layer); subsequent runs on the
-      # same lockfile hit the cache in seconds.
       - name: Magic Nix Cache
         if: steps.gate.outputs.run == 'true'
         uses: DeterminateSystems/magic-nix-cache-action@main
 
-      # Cross-run cargo cache. Snapshots ~/.cargo/registry +
-      # ~/.cargo/git + admin-operations-rust/target/ keyed on
-      # Cargo.lock + rustc version. Magic Nix Cache only serves the
-      # `nix build .#api` artifact — the three cargo passes below
-      # (fmt is ~free, clippy ~5min, test ~5min cold) write to
-      # target/ outside the Nix store, so they rebuild all 450+ deps
-      # from scratch every push. This action restores target/deps/
-      # so each cargo pass only recompiles the workspace crates
-      # themselves (~45s each warm vs ~5min cold).
-      #
-      # Separate `workspaces` entry because the manifest lives one
-      # level deep from the repo root, not at the top.
       - name: Rust toolchain cache
         if: steps.gate.outputs.run == 'true'
         uses: Swatinem/rust-cache@v2
@@ -245,7 +176,7 @@ jobs:
         if: steps.gate.outputs.run == 'true'
         uses: actions/setup-node@v6
         with:
-          node-version: 22
+          node-version: 26
 
       - name: Setup pnpm
         if: steps.gate.outputs.run == 'true'
@@ -272,28 +203,11 @@ jobs:
         if: steps.gate.outputs.run == 'true'
         run: pnpm install --frozen-lockfile
 
-      - name: Sync migrations into Rust crate
-        if: steps.gate.outputs.run == 'true'
-        run: pnpm run rust:sync-migrations
-
-      # Seed the schema that cargo test's integration tests run
-      # against. Uses `sqlx migrate run` directly (sqlx-cli is in the
-      # flake devShell) rather than compiling the api binary, which
-      # this job doesn't otherwise need. Same `_sqlx_migrations`
-      # ledger the Rust API uses at startup, so no reconciliation.
-      # (The dedicated `sqlx prepare --check` gate has been removed —
-      # `cargo clippy` and `cargo test` below both run with
-      # SQLX_OFFLINE=true via the committed .cargo/config.toml and
-      # fail at macro expansion the same way `prepare --check` does
-      # when a committed .sqlx/ entry drifts. One compile, same
-      # signal, ~90s cheaper per run.)
       - name: Run migrations (seeds schema for Rust tests)
         if: steps.gate.outputs.run == 'true'
         working-directory: admin-operations-rust
         run: nix develop ..#default --command sqlx migrate run --source migrations
 
-      # All cargo steps below run inside the flake's devShell so they
-      # share the exact toolchain `nix build .#api` uses.
       - name: cargo fmt --check
         if: steps.gate.outputs.run == 'true'
         working-directory: admin-operations-rust
@@ -309,18 +223,6 @@ jobs:
         working-directory: admin-operations-rust
         run: nix develop ..#default --command cargo test --workspace
 
-  # Build the Rust API binary once per push and share it as a GHA
-  # artifact. Both `e2e` (webServer boot) and `build-rust-image` (GHCR
-  # Docker image) consume the same artifact — guarantees the three
-  # places that need "the API binary" all see the exact same bytes,
-  # and shaves ~4-5 min cold from the E2E critical path (which
-  # previously ran its own `nix build .#api`).
-  #
-  # Artifact-scoped vs cache-scoped: artifacts are keyed by run_id, so
-  # downstream jobs in the same run always consume the binary this job
-  # just produced — zero stale-cache risk. Retention is 1 day because
-  # the artifact is only useful within its own run; once e2e + the
-  # image build consume it, nothing else references it.
   build-api:
     name: Build Rust API binary
     runs-on: ubuntu-latest
@@ -331,27 +233,18 @@ jobs:
         with:
           fetch-depth: 1
 
-      # build-api gets the narrowest skip pattern (universal only).
-      # Dependents (`ci`, `e2e`) have broader skip patterns, so if this
-      # job runs, their artifact download is guaranteed to find the
-      # binary; if this job skips, the diff is docs-only and the
-      # dependents also skip (their own gates match too).
       - name: Path gate
         id: gate
         uses: ./.github/actions/path-gate
         with:
           skip-pattern: ${{ env.SKIP_UNIVERSAL }}
 
-      - name: Free disk space
+      - name: Reclaim runner disk space        
         if: steps.gate.outputs.run == 'true'
-        uses: jlumbroso/free-disk-space@main
-        with:
-          tool-cache: true
-          android: true
-          dotnet: true
-          haskell: true
-          large-packages: false
-          swap-storage: false
+        run: |
+            df -h /
+            sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache
+            df -h /
 
       - name: Install Nix
         if: steps.gate.outputs.run == 'true'
@@ -361,23 +254,10 @@ jobs:
         if: steps.gate.outputs.run == 'true'
         uses: DeterminateSystems/magic-nix-cache-action@main
 
-      # Build the static-musl variant (`.#api-static`), not the
-      # default glibc variant. The glibc build links against Nix's
-      # own ld-linux loader via an ELF interpreter path pointing
-      # into `/nix/store/...`; that path doesn't exist on stock
-      # ubuntu-latest, so Playwright's webServer exec of the binary
-      # ENOENTs with exit 127 ("not found") during E2E. The static
-      # variant has no interpreter and runs anywhere. The Rust side
-      # is already pure-rustls (sqlx `tls-rustls`, reqwest
-      # `rustls-tls`), so musl is safe — no runtime openssl needed.
       - name: Build Rust API (static-musl) via Nix
         if: steps.gate.outputs.run == 'true'
         run: nix build .#api-static --print-build-logs
 
-      # `result/bin/api` is a symlink into the Nix store. upload-artifact
-      # follows symlinks when `path:` points at the file directly, but
-      # we copy to a plain file first to make the artifact self-describing
-      # regardless of consumer behaviour.
       - name: Stage binary for upload
         if: steps.gate.outputs.run == 'true'
         run: |
@@ -394,22 +274,6 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
-  # Fast-feedback job for the pure-logic crates. No Postgres, no
-  # migrations, no DB env — just `cargo test --lib` across the crates
-  # whose tests touch zero sqlx. Catches a broken formatter / fuzzy
-  # matcher / ISO-date regex / XMP scrub in ~45s warm, without waiting
-  # on `rust-ci`'s full DB-test matrix.
-  #
-  # Covers (zero `sqlx::test` in any of these):
-  #   - excel  (determinism, boilerplate, fuzzy, parse, headers,
-  #             meals, recipes, validate, normalise)
-  #   - pdf    (determinism)
-  #   - domain (import, recipes)
-  #   - flags-tui (emit render body — integration test, no DB)
-  #
-  # Duplication vs `rust-ci --workspace`: intentional. `rust-unit` is
-  # the fast signal; `rust-ci` is the coverage gate. Deduplicating
-  # would need per-crate `cargo test` lines in `rust-ci` for ~2s saved.
   rust-unit:
     name: Rust unit tests (no DB)
     runs-on: ubuntu-latest
@@ -434,10 +298,6 @@ jobs:
         if: steps.gate.outputs.run == 'true'
         uses: DeterminateSystems/magic-nix-cache-action@main
 
-      # Distinct `shared-key` so this job's cache doesn't collide with
-      # `rust-ci`'s. Both key on Cargo.lock + rustc, but the target/
-      # dirs differ (test deps vs workspace deps) and sharing one key
-      # thrashes the restore step.
       - name: Rust toolchain cache
         if: steps.gate.outputs.run == 'true'
         uses: Swatinem/rust-cache@v2
@@ -446,20 +306,11 @@ jobs:
           shared-key: unit
           cache-on-failure: true
 
-      # `crates/db` uses `sqlx::migrate!("./../../migrations")`, a
-      # compile-time macro that canonicalizes the directory at macro
-      # expansion. Even though these pure unit tests never touch the
-      # DB, `cargo test -p excel` compiles the `db` crate as a
-      # transitive dep (via `domain` → `db`), so the macro fires and
-      # fails without the migrations directory present. The sync
-      # script copies `scripts/migrations/*` into
-      # `admin-operations-rust/migrations/` (gitignored). Mirrors the
-      # Node + pnpm + install + sync-migrations block `rust-ci` uses.
       - name: Setup Node
         if: steps.gate.outputs.run == 'true'
         uses: actions/setup-node@v6
         with:
-          node-version: 22
+          node-version: 26
 
       - name: Setup pnpm
         if: steps.gate.outputs.run == 'true'
@@ -486,35 +337,18 @@ jobs:
         if: steps.gate.outputs.run == 'true'
         run: pnpm install --frozen-lockfile
 
-      - name: Sync migrations into Rust crate
-        if: steps.gate.outputs.run == 'true'
-        run: pnpm run rust:sync-migrations
-
-      # `cargo nextest run` instead of `cargo test`: parallel execution
-      # and far more readable failure output. Byte-equality asserts in
-      # `determinism.rs` previously dumped unreadable `Vec<u8>` under
-      # `cargo test` — nextest formats them, groups per-test, and
-      # surfaces timing. Skips doctests by design; the pure crates
-      # have none, so no coverage loss. `cargo-nextest` is provided by
-      # the flake's devShell.
       - name: cargo nextest (pure crates)
         if: steps.gate.outputs.run == 'true'
         working-directory: admin-operations-rust
         run: nix develop ..#default --command cargo nextest run -p excel -p pdf -p domain --lib
 
-      - name: cargo nextest --test emit (flags-tui pure integration)
-        if: steps.gate.outputs.run == 'true'
-        working-directory: admin-operations-rust
-        run: nix develop ..#default --command cargo nextest run -p flags-tui --test emit
-
   e2e:
     name: E2E Tests
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest moved to 26.04, which Playwright 1.60 does not
+    # support for `install chromium --with-deps`. Revisit when Playwright
+    # adds support.
+    runs-on: ubuntu-24.04
     needs: [ci, rust-ci, build-api]
-    # Previously built the Rust API in-job via `nix build .#api`; now
-    # consumes the `rust-api-binary` artifact uploaded by `build-api`.
-    # Keeps `ci` + `rust-ci` as gates (both lanes must be green before
-    # we spend minutes on E2E).
 
     services:
       postgres:
@@ -537,12 +371,6 @@ jobs:
       POSTGRES_DB: meals_test
       POSTGRES_HOST: localhost
       BETTER_AUTH_SECRET: ci-secret-not-used-in-prod
-      # Must match Vite's bind port in playwright.config.ts (5174). The
-      # Vite webServer command passes `--port 5174` explicitly; if these
-      # env vars disagree, Playwright polls one port while Vite listens
-      # on another and the webServer wait times out at 180s. Better Auth
-      # also reads BETTER_AUTH_URL for its origin check — a mismatch
-      # here fails every SSR load with a CSRF error.
       BETTER_AUTH_URL: http://localhost:5174
       PLAYWRIGHT_BASE_URL: http://localhost:5174
       ADMIN_EMAIL: admin@test.com
@@ -555,25 +383,17 @@ jobs:
         with:
           fetch-depth: 1
 
-      # E2E spans both services. Any code change needs it exercised, so
-      # only universal ignorables (docs/workflow-only) can skip it.
       - name: Path gate
         id: gate
         uses: ./.github/actions/path-gate
         with:
           skip-pattern: ${{ env.SKIP_UNIVERSAL }}
 
-      # Previously ran `jlumbroso/free-disk-space@main` here (~1m54s) to
-      # make room for a local `nix build .#api`. Since `build-api` now
-      # produces the binary as a 12 MB GHA artifact that this job
-      # downloads, the headroom isn't needed — pnpm store + Playwright
-      # browsers + Postgres service fit comfortably in `ubuntu-latest`'s
-      # default ~14 GB free.
       - name: Setup Node
         if: steps.gate.outputs.run == 'true'
         uses: actions/setup-node@v6
         with:
-          node-version: 22
+          node-version: 26
 
       - name: Setup pnpm
         if: steps.gate.outputs.run == 'true'
@@ -604,27 +424,6 @@ jobs:
         if: steps.gate.outputs.run == 'true'
         run: pnpm exec playwright install chromium --with-deps
 
-      # `crates/db` uses `sqlx::migrate!("./../../migrations")` which
-      # resolves to `admin-operations-rust/migrations/` — a gitignored
-      # directory populated at build time by this sync script. Without
-      # it, `cargo build` fails at macro-expansion with "error
-      # canonicalizing migration directory". The `rust-ci` job runs
-      # this sync too; e2e needs its own copy before the api binary
-      # runs.
-      - name: Sync migrations into Rust crate
-        if: steps.gate.outputs.run == 'true'
-        run: pnpm run rust:sync-migrations
-
-      # Pull the Rust API binary built once by the `build-api` job
-      # into the path Playwright's `webServer` block expects
-      # (`./admin-operations-rust/target/release/api`). Playwright
-      # starts webServers BEFORE globalSetup — the binary must exist
-      # on disk when the webServer command fires.
-      #
-      # Previously this job ran its own `nix build .#api`; promoting it
-      # to a shared GHA artifact removes a 4-5min cold Rust compile
-      # from the E2E critical path (and from `build-rust-image` once
-      # PR #1 merges).
       - name: Download Rust API binary
         if: steps.gate.outputs.run == 'true'
         uses: actions/download-artifact@v4
@@ -635,10 +434,6 @@ jobs:
         if: steps.gate.outputs.run == 'true'
         run: chmod +x admin-operations-rust/target/release/api
 
-      # Run migrations via the api binary — same codepath as prod.
-      # Idempotent with the webServer-boot migrate; running it here
-      # makes CI logs crisp about who migrated when, and gates on real
-      # migrator success before Playwright spawns the server.
       - name: Run migrations
         if: steps.gate.outputs.run == 'true'
         env:
@@ -658,12 +453,6 @@ jobs:
           path: playwright-report/
           retention-days: 7
 
-      # Rust tracing file sink — written by the api binary when
-      # `RUST_LOG_FILE` is set (see `playwright.config.ts` webServer
-      # env). Closes the stdio-capture gap: Playwright's `sh -c` spawn
-      # of a native binary swallows stdout under some reporters, so
-      # the only reliable way to see what the Rust import handler
-      # actually did during a failed E2E run is to read it off disk.
       - name: Upload Rust API log
         if: failure() && steps.gate.outputs.run == 'true'
         uses: actions/upload-artifact@v7

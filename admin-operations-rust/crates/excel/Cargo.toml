@@ -18,7 +18,7 @@ rust_xlsxwriter.workspace = true
 # ZIP post-processing — `pin_xlsx_bytes` rewrites every entry with a
 # fixed epoch mtime and scrubs the "Unknown" strings `rust_xlsxwriter`
 # leaves in docProps/core.xml, so two runs over the same semantic data
-# produce byte-identical xlsx output. Ports `src/lib/excel/determinism.ts`.
+# produce byte-identical xlsx output. Ports `src/lib/excel/determinism.ts` (removed; see git history at 3bfb387e / f8bf2716).
 zip.workspace = true
 
 # Serde + validation

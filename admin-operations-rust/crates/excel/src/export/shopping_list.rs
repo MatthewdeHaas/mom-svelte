@@ -1,5 +1,5 @@
 //! Shopping-list sheet. Port of
-//! `src/lib/excel/export/shopping-list.ts`.
+//! `src/lib/excel/export/shopping-list.ts` (removed; see git history at 3bfb387e / f8bf2716).
 //!
 //! Pulls every order in the window, fetches recipe-with-ingredients
 //! for the referenced recipe set, then aggregates ingredients by

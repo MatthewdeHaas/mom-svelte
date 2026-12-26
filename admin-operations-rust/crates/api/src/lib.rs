@@ -16,7 +16,6 @@ pub mod companies;
 pub mod error;
 pub mod exports;
 pub mod financials;
-pub mod flags_handler;
 pub mod health;
 pub mod import;
 pub mod ingredients;
@@ -49,18 +48,6 @@ pub use state::AppState;
 /// serves in production — no bespoke test-only routes.
 pub fn router(state: AppState) -> Router {
     let api = Router::new()
-        .route("/flags", get(flags_handler::list))
-        .route("/flags/check", post(flags_handler::check))
-        // Snapshot endpoint for the local flags-TUI. HMAC-signed as
-        // normal, PLUS an in-handler check that `auth.user_id` matches
-        // `state.flags_snapshot_user_id`. Fail-closed (503) when the
-        // state slot is unset. See `flags_handler::snapshot`.
-        .route("/flags/snapshot", get(flags_handler::snapshot))
-        // Drift mirror — same gate as /flags/snapshot. Returns the
-        // committed state (parsed from embedded migrations) alongside
-        // the live rows so the SvelteKit /admin/flags page can show a
-        // read-only diff. See `flags_handler::drift`.
-        .route("/flags/drift", get(flags_handler::drift))
         .route("/import/preview", post(import::preview))
         .route("/import/commit", post(import::commit))
         // Recipe-imports surface — admin-only, multipart .xlsx upload.

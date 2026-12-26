@@ -1,6 +1,6 @@
 //! Byte-identical xlsx post-processor.
 //!
-//! Port of `src/lib/excel/determinism.ts::pinXlsxDates`. `rust_xlsxwriter`
+//! Port of `src/lib/excel/determinism.ts::pinXlsxDates` (removed; see git history at 3bfb387e / f8bf2716). `rust_xlsxwriter`
 //! (like ExcelJS) stamps every ZIP entry with the current time at write
 //! time, so two generations of the same semantic data produce different
 //! bytes. On top of that, `rust_xlsxwriter` emits `<dc:creator>Unknown`

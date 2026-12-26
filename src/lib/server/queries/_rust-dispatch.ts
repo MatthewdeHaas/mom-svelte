@@ -1,28 +1,13 @@
-// Flag-gated dispatcher shim for the Rust backend.
+// Domain query dispatcher for the Rust backend.
 //
-// Each exported query function in this directory gains an optional
-// `caller?: InternalCaller`. When the caller is passed AND the
-// `use_rust_backend_<domain>` flag is on for that caller, the query
-// forwards to the Rust service; otherwise it falls through to the
-// existing SQL. Routes stay untouched in the parity-window commit;
-// threading `caller` through is a follow-up pass per route.
-//
-// The flag check is cached for 30 s per `(user, company, flag)` so
-// a request handler that fans out across many queries pays the HMAC
-// roundtrip once, not N times. Cache is in-process; a redeploy or
-// `/admin/flags` toggle is reflected on the next 30 s window.
-//
-// Failures (Rust unreachable, HMAC rejected, flag endpoint down) must
-// NOT block the SQL path — this shim returns `false` on any error and
-// logs via `logger.warn` with throttling so a quiet Rust pod doesn't
-// flood logs.
+// Every exported function in this file forwards directly to the Rust
+// service via `internalFetch` using a required `InternalCaller`.
+// There is no local SQL fallback.
 
 // NOTE: api-client.ts imports `$env/dynamic/private` at module load, which
 // vitest can't resolve (its config only aliases `$lib`). To keep the test
-// loader happy when the flag is off (caller omitted → Rust path never taken),
-// we type-only import the types and lazy-load the runtime module inside the
-// functions that actually hit the wire. Routes still get the same ergonomics;
-// test suites that transitively import orders.ts no longer explode.
+// loader happy, we type-only import the types and lazy-load the runtime
+// module inside the functions that actually hit the wire.
 import type { InternalCaller } from '$lib/server/api-client';
 import { ConflictError } from '$lib/server/errors';
 import type {
@@ -67,8 +52,7 @@ async function apiClient(): Promise<ApiClient> {
 }
 
 // Lazy logger too — `$lib/server/logger` imports `$app/environment`, which
-// vitest can't resolve. We only log on the Rust path (which tests never take
-// with the flag off), so loading it on demand is fine.
+// vitest can't resolve. Loading it on demand keeps the test loader happy.
 type Logger = (typeof import('$lib/server/logger'))['default'];
 let _logger: Logger | undefined;
 async function logger(): Promise<Logger> {
@@ -105,88 +89,6 @@ export function isInternalApiError(err: unknown): err is Error & { status: numbe
 		typeof (err as { status?: unknown }).status === 'number'
 	);
 }
-
-// -------------------------------------------------------------------
-// Flag cache
-// -------------------------------------------------------------------
-
-interface CacheEntry {
-	enabled: boolean;
-	expiresAt: number;
-}
-
-const FLAG_TTL_MS = 30_000;
-const flagCache = new Map<string, CacheEntry>();
-
-function cacheKey(domain: string, caller: InternalCaller): string {
-	return `${caller.userId}|${caller.companyId ?? ''}|${domain}`;
-}
-
-// Per-flag warn throttle — log at most once per minute per flag name
-// so a dead Rust pod doesn't pin the log pipeline at warn volume.
-const warnCooldown = new Map<string, number>();
-const WARN_TTL_MS = 60_000;
-
-async function throttledWarn(key: string, obj: Record<string, unknown>, msg: string) {
-	const now = Date.now();
-	const last = warnCooldown.get(key) ?? 0;
-	if (now - last < WARN_TTL_MS) return;
-	warnCooldown.set(key, now);
-	// Logger loads `$lib/server/logger` → `$app/environment`, which vitest
-	// can't resolve. Swallow the import failure so a flag-check error path
-	// never bubbles up as an unhandled rejection under tests. Production
-	// paths still log normally — the import only fails inside vitest.
-	try {
-		const log = await logger();
-		log.warn(obj, msg);
-	} catch {
-		// Fallback for tests / environments without `$app/environment`.
-		// eslint-disable-next-line no-console
-		console.warn(`[rust-dispatch] ${msg}`, obj);
-	}
-}
-
-/**
- * Returns `true` iff `use_rust_backend_<domain>` is enabled for the
- * given caller AND the flag endpoint answered. Any error (Rust down,
- * HMAC mismatch, timeout) returns `false` — the dispatcher falls
- * through to SQL and the caller is none the wiser.
- */
-export async function useRustBackend(
-	domain: string,
-	caller: InternalCaller
-): Promise<boolean> {
-	const key = cacheKey(domain, caller);
-	const now = Date.now();
-	const hit = flagCache.get(key);
-	if (hit && hit.expiresAt > now) {
-		return hit.enabled;
-	}
-
-	let enabled = false;
-	try {
-		const { internalJson } = await apiClient();
-		const r = await internalJson<{ enabled: boolean }>('/api/flags/check', caller, {
-			method: 'POST',
-			body: JSON.stringify({ name: `use_rust_backend_${domain}` }),
-		});
-		enabled = r.enabled;
-	} catch (err) {
-		throttledWarn(
-			`flag:${domain}`,
-			{ err, domain },
-			'rust flag check failed; falling back to TS path',
-		);
-		enabled = false;
-	}
-
-	flagCache.set(key, { enabled, expiresAt: now + FLAG_TTL_MS });
-	return enabled;
-}
-
-// -------------------------------------------------------------------
-// Filter / body serialization
-// -------------------------------------------------------------------
 
 /**
  * Serialize a filter object into `[string, string][]` ready for

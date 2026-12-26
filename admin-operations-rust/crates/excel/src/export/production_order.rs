@@ -1,5 +1,5 @@
 //! Production-order sheet. Port of
-//! `src/lib/excel/export/production-order.ts`.
+//! `src/lib/excel/export/production-order.ts` (removed; see git history at 3bfb387e / f8bf2716).
 //!
 //! One sheet, 11 columns, rows sorted by the composite content tuple
 //! `(recipe_name, company_name, serving_date, meal_category,

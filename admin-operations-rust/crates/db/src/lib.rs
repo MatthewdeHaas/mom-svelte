@@ -36,12 +36,10 @@ pub async fn connect(database_url: &str) -> Result<PgPool, sqlx::Error> {
 
 /// Run embedded migrations.
 ///
-/// The macro reads `./migrations/` at compile time — the directory is
-/// populated by `scripts/sync-rust-migrations.sh` locally and by
-/// `COPY scripts/migrations/ /app/admin-operations-rust/migrations/`
-/// in the Dockerfile. Real copy, not symlink: `sqlx::migrate!`
-/// embeds the file bytes at build time, so a symlink that points
-/// outside the Docker build context would fail silently in CI.
+/// The macro reads `admin-operations-rust/migrations/` at compile time.
+/// That directory is tracked in this crate's tree, so it is always inside
+/// the Docker build context. `sqlx::migrate!` embeds the file bytes at
+/// build time, so the directory must live inside the crate.
 pub async fn migrate(pool: &PgPool) -> Result<(), sqlx::migrate::MigrateError> {
     sqlx::migrate!("./../../migrations").run(pool).await
 }
