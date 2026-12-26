@@ -6,9 +6,8 @@
 #
 # NOTE: Railway's dashboard "Source" setting must be set to
 # `ghcr.io/matthewdehaas/mom-rust-api:latest` for this file to take
-# effect. Without that flip, Railway falls back to building the local
-# Dockerfile — which produced the toolchain-drift class of bugs
-# (sqlx offline-cache mismatches) that this migration eliminates.
+# effect. Without that flip, Railway falls back to its default source
+# (nixpacks) and ignores this file.
 
 [deploy]
 # Rust `/healthz` runs a 500ms DB ping (see

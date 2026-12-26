@@ -8,10 +8,10 @@ sections point at files, not snippets.
 Two Railway services on the same private network, sharing one Postgres:
 
 - **SvelteKit** (Node). Serves the browser UI, SSRs every page, owns the
-  auth session. `Dockerfile`.
+  auth session. `Dockerfile.prod`.
 - **Rust API** (`admin-operations-rust/`). Owns every business query and
   every write. Not publicly reachable; only SvelteKit talks to it.
-  `admin-operations-rust/Dockerfile`.
+  Nix-built OCI image (`nix build .#api-image`).
 
 Standing directive: **business logic in Rust, HTTP transport in TypeScript**.
 

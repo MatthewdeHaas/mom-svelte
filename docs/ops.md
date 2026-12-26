@@ -7,8 +7,8 @@ architecture context in `docs/architecture.md`.
 
 Two Railway services from this repo, one shared Postgres:
 
-- **SvelteKit** (Node). `Dockerfile`. Public URL.
-- **Rust API** (`admin-operations-rust/Dockerfile`). Private only — not
+- **SvelteKit** (Node). `Dockerfile.prod`. Public URL.
+- **Rust API** (Nix-built OCI image, `.#api-image`). Private only — not
   publicly reachable; SvelteKit talks to it over the Railway private
   network.
 - **Postgres** — Railway's managed service in prod, Docker locally.
@@ -42,12 +42,11 @@ GitHub Actions → Railway. CI runs on every push to `main`
 `workflow_run` and ships both services in parallel.
 
 The workflow matrix is `[mom-svelte, Rust-API]`. For each service it
-runs `railway up --service <svc> --detach` — nothing else. Railway
-builds the image from the Dockerfile and swaps traffic once `/healthz`
+triggers a redeploy pinned to the commit SHA's GHCR image; Railway pulls
+that image (nothing is built on Railway) and swaps traffic once `/healthz`
 returns 200.
 
-Both Dockerfiles build from this repo on Railway's side. Build contexts
-are the repo root. Migrations are NOT copied into any runtime image: they
+Migrations are NOT copied into any runtime image: they
 are embedded into the `api` binary at Nix build time from
 `admin-operations-rust/migrations/` (see the "Migrations in prod" section).
 
@@ -89,7 +88,7 @@ startup against the shared Postgres
 `_sqlx_migrations` (SHA-384).
 
 The SvelteKit container no longer runs the TS migrator. Its `CMD` only
-starts the Node server (`Dockerfile`, `CMD ["node", "build"]`). Admin
+starts the Node server (`Dockerfile.prod`, `CMD ["node", "build"]`). Admin
 seeding is NOT run at container start; it's an explicit one-off, e.g.
 `pnpm seed:admin` from a dev shell with `DATABASE_URL` pointing at the
 target DB. The TS migrator and its `migrations` (sha256) ledger

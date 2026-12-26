@@ -10,8 +10,8 @@
 # stack is three windows: this one (Rust API tail), pnpm dev, and
 # your editor.
 #
-# Why host-side for Rust: the Dockerfile at admin-operations-rust/
-# is runtime-only (expects a CI-produced Linux ELF at
+# Why host-side for Rust: the Rust image is packaged by Nix and only
+# runs in CI/prod. Locally the API runs from a Linux ELF at
 # `target/release/api`). On a dev Mac, a local `cargo build` puts a
 # Mach-O there and the container crashloops with `exec format error`.
 # Running Rust via `nix develop` + `cargo run` uses the exact

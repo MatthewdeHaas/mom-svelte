@@ -114,8 +114,22 @@
                 cp target/x86_64-unknown-linux-musl/release/api $out/bin/api
               '';
             };
+            # Layered OCI image wrapping the already-built static binary.
+            # Packaging only: no cargo invocation happens here. Built and
+            # loaded by release.yaml (`docker load < result`).
+            api-image = pkgs.dockerTools.buildLayeredImage {
+              name = "mom-rust-api";
+              tag = "nix";
+              contents = [ api-static pkgs.cacert ];
+              config = {
+                Entrypoint = [ "/bin/api" ];
+                ExposedPorts = { "8080/tcp" = { }; };
+                Env = [ "PORT=8080" "RUST_LOG=info,sqlx::query=warn" ];
+                User = "1000:1000";
+              };
+            };
           in
-          { inherit api-static; }
+          { inherit api-static api-image; }
         );
       in
       {

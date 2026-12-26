@@ -15,11 +15,10 @@ RUN pnpm install --frozen-lockfile --ignore-scripts
 
 FROM deps AS builder
 COPY . .
-ARG BETTER_AUTH_SECRET=build-time-placeholder
-ARG BETTER_AUTH_URL=http://localhost:3000
-ENV BETTER_AUTH_URL=$BETTER_AUTH_URL
-ENV BETTER_AUTH_SECRET=$BETTER_AUTH_SECRET
-RUN pnpm run build
+# Placeholders only to satisfy SSR build-time checks. Real values are
+# injected at runtime. Inline (not ARG/ENV) so no secret-named value is
+# stored in image metadata.
+RUN BETTER_AUTH_SECRET=build-time-placeholder BETTER_AUTH_URL=http://localhost:3000 pnpm run build
 
 FROM deps AS prod-deps
 RUN pnpm prune --prod --ignore-scripts

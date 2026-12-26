@@ -40,9 +40,10 @@ response (`:237`) and discarded on refresh.
 ## Admin bootstrap
 
 `scripts/seed-admin.ts` creates the first admin from `ADMIN_EMAILS[0]`
-+ `ADMIN_INITIAL_PASSWORD`. Idempotent. Runs on container start — see
-`Dockerfile` (`pnpm run seed:admin && node build`; migrations run on
-the Rust service's own startup via `sqlx::migrate!`). Rotate the
++ `ADMIN_INITIAL_PASSWORD`. Idempotent. NOT run on container start: run
+it as a one-off with `pnpm seed:admin` against the target DB (see
+`docs/ops.md`). Migrations run on the Rust service's startup via
+`sqlx::migrate!`. Rotate the
 password from the admin UI after first login; the env var can then be
 unset.
 

@@ -65,8 +65,8 @@ Rotate the password from the admin UI once you're in.
 
 ## Why Rust runs on the host, not in a container
 
-The `admin-operations-rust/Dockerfile` is a **runtime-only** image
-built by CI from a Nix-produced Linux ELF (`nix build .#api`). It
+The Rust API image is a **packaging-only** Nix output (`nix build .#api-image`)
+wrapping a Linux ELF built by Nix (`.#api-static`). It
 expects `target/release/api` to already be a Linux binary. On a dev
 Mac, a local `cargo build` populates that path with a Mach-O
 arm64/x86_64 binary; the Linux kernel in the container can't exec a
@@ -82,8 +82,7 @@ devShell (`nix develop ..#default`) so you get the exact
 `cargo run -p api --release` on the host. No cross-arch dance,
 no stale-binary landmine.
 
-Prod/CI are untouched — the Dockerfile still produces the GHCR image
-Railway runs. The compose stack is now Postgres-only.
+Prod/CI are untouched — CI still publishes the GHCR image Railway runs. The compose stack is now Postgres-only.
 
 ## Who runs migrations
 

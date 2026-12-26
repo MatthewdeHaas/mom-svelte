@@ -68,10 +68,12 @@
 - `b1a1c6f0`: Node 26 across flake, CI, and Dockerfile (Corepack removed, pnpm via npm). Seeding is no longer run at web startup (`pnpm seed:admin` as a one-off).
 - Step 4 (this commit): `docker-compose.dev.yaml` renamed to `compose.yaml` so bare `docker compose` works. Prod GHCR names lowercased. Dead flag docs removed. Stale `scripts/migrations` / `sync-rust-migrations` references fixed in `lint-migrations.ts` and `rust-sqlx-prepare.sh`.
 
+- Step 5 (this commit): Rust API image is now a Nix output (`nix build .#api-image`, a `buildLayeredImage` wrapping `api-static` + cacert, user 1000). `release.yaml` loads it and pushes `:latest` + `:<sha>`. The Debian `admin-operations-rust/Dockerfile` is deleted. The web Dockerfile is renamed `Dockerfile.prod`, and its `BETTER_AUTH_*` build ARG/ENV lines are replaced by inline placeholders.
+
 ## 5. Known Remaining Items
 
+- `api-image` / `api-static` can't be evaluated or built on the Mac (x86_64-linux only, no Linux builder). First proof is a CI run of `release.yaml` (`workflow_dispatch`).
+- `ci.yaml` has four pre-existing `SC2086` info notes from actionlint (`STORE_PATH=$(pnpm store path ...)`). Not touched.
 - Historical handoff docs still mention Node 22 and `SEED_ADMIN` (`docs/handoff-ghcr-artifacts.md`, `docs/track-4a-summary.md`). Left as-is on purpose.
-- `docs/handoff-ghcr-artifacts.md` links `users/MatthewdeHaas` (GitHub usernames are case-insensitive, so it works).
-- Step 5: OCI release for `api-static` (not yet run). Web Dockerfile build-stage secret ARG warnings still to address.
-- `DashMap` nonce cache is per process; OK for one replica, unsafe for more (see Step 5 decision).
+- `DashMap` nonce cache is per process. Fine for one replica, unsafe for more.
 - `auth.ts` raw `SELECT role FROM "user"` is the only SvelteKit SQL outside Better Auth (auth-owned table).
