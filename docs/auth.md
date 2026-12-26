@@ -29,7 +29,7 @@ Everything about how end users log in. For service-to-service auth see
 Better Auth `account` table, `provider_id='credential'`, `password`
 column. The column is provisioned by migration 001; `008_password_auth.sql`
 is an idempotent sanity re-declaration so a future operator grepping
-"password" in `scripts/migrations/` finds something.
+"password" in `admin-operations-rust/migrations/` finds something.
 
 Hashing is Better Auth's own `ctx.password.hash` — used at
 `src/routes/admin/companies/[id]/+page.server.ts:200` on create and

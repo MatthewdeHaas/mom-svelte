@@ -1,4 +1,4 @@
-//! Recipe-xlsx parser. Mirrors `src/lib/excel/parse-recipes.ts` 1:1 —
+//! Recipe-xlsx parser. Mirrors `src/lib/excel/parse-recipes.ts` (removed; see git history at 3bfb387e / f8bf2716) 1:1 —
 //! same header normalisation, same required-column list, same Zod-
 //! equivalent per-row validation, same blank-row skip rule.
 //!

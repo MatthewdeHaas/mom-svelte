@@ -51,8 +51,6 @@ From `admin-operations-rust/Cargo.toml:3`:
 - **`domain`** — enums, DTOs, warning taxonomy. No I/O.
 - **`db`** — pool + `sqlx::migrate!` + query modules. Entry:
   `admin-operations-rust/crates/db/src/lib.rs:1`.
-- **`flags`** — flag registry (ZST per flag). Entry:
-  `admin-operations-rust/crates/flags/src/lib.rs:1`.
 - **`excel`** — xlsx importer and exporters. Entry:
   `admin-operations-rust/crates/excel/src/import.rs:1`.
 - **`pdf`** — packing-slip PDFs. Entry:
@@ -63,15 +61,14 @@ From `admin-operations-rust/Cargo.toml:3`:
 ## Migration ledger (single-migrator architecture)
 
 Rust is the sole migrator. One source directory
-(`scripts/migrations/`), one ledger (`_sqlx_migrations`, SHA-384
+(`admin-operations-rust/migrations/`), one ledger (`_sqlx_migrations`, SHA-384
 checksums), one codepath (`db::migrate` at
 `admin-operations-rust/crates/db/src/lib.rs:45`).
 
-The Rust side reads from a **copy**, not a symlink: locally via
-`scripts/sync-rust-migrations.sh`, in prod via `COPY scripts/migrations`
-in `admin-operations-rust/Dockerfile`. `sqlx::migrate!` embeds bytes at
-compile time; a symlink out of the build context silently produces an
-empty migrator.
+The Rust crate reads the migrations directly from its own tree
+(`admin-operations-rust/migrations/`), so there is no copy or sync step.
+`sqlx::migrate!` embeds bytes at compile time; keep the directory inside
+the crate so it is inside the Docker build context.
 
 In production the Rust API runs `sqlx::migrate!` on binary startup
 (`admin-operations-rust/crates/api/src/main.rs` → `serve`'s call to
@@ -99,27 +96,6 @@ semantic input. Pinned by two post-processors:
 Regression guards: three byte-identity tests in
 `admin-operations-rust/crates/api/tests/exports.rs` seed data, hit the
 endpoint twice, compare sha256 digests.
-
-## Feature flags
-
-DB-backed, resolved per-request. Flag definitions are ZSTs in
-`admin-operations-rust/crates/flags/src/lib.rs`; admin surface at
-`admin-operations-rust/crates/api/src/flags_handler.rs:31` (`list`) and
-`:68` (`check`). `/admin/flags` is read-only in the browser.
-
-`GET /api/flags/snapshot` (`flags_handler.rs:151`) is the hydration
-endpoint for the local flags-TUI (`crates/flags-tui/`, see
-`docs/feature-flags.md`). It returns the full catalog + raw
-`feature_flag` + `feature_flag_company` rows + the company list in one
-JSON blob. Protected by the standard HMAC middleware **plus** a
-handler-level check that the caller's `user_id` matches
-`AppState.flags_snapshot_user_id` — loaded once in `main.rs` from the
-`FLAGS_SNAPSHOT_USER_ID` env var. Unset env var → 503 (fail-closed);
-mismatched caller → 403. Carried on state (not re-read from env per
-request) so parallel `#[sqlx::test]` runs don't race on
-`std::env::set_var`. Audit-logged at `info` on every pull. Read-only
-by construction — the only path to mutate flags is a migration file
-applied through the normal Railway redeploy chain.
 
 ## Local dev
 

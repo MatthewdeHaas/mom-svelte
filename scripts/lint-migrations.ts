@@ -1,4 +1,4 @@
-// Strict regex gate over `scripts/migrations/*.sql`. Fails CI on any
+// Strict regex gate over `admin-operations-rust/migrations/*.sql`. Fails CI on any
 // bare DDL that would make a re-apply non-idempotent. No overrides, no
 // allowlist — per the Track 4a plan. If a legitimate pattern starts
 // tripping, fix the migration, not the lint.
@@ -12,7 +12,7 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-const MIGRATIONS_DIR = join(process.cwd(), 'scripts', 'migrations');
+const MIGRATIONS_DIR = join(process.cwd(), 'admin-operations-rust', 'migrations');
 
 interface Violation {
 	file: string;

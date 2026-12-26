@@ -74,7 +74,6 @@ secret from `.env`. The Rust container builds its own image per
 For bare-metal Rust dev (faster incremental builds):
 
 ```sh
-pnpm rust:sync-migrations   # populate admin-operations-rust/migrations/
 cargo run --manifest-path admin-operations-rust/Cargo.toml --bin api
 ```
 

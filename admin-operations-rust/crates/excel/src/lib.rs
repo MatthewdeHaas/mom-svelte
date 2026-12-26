@@ -1,4 +1,4 @@
-//! Excel import pipeline. Mirrors `src/lib/excel/parse.ts` +
+//! Excel import pipeline. Mirrors `src/lib/excel/parse.ts` (removed; see git history at 3bfb387e / f8bf2716) +
 //! `src/lib/server/queries/imports.ts` 1:1 — same warning taxonomy,
 //! same error messages, same row-numbering (header row is row 1,
 //! first data row is row 2). The real-client integration fixture is

@@ -23,13 +23,14 @@ Meals on the Move operations & client portal. Two-service architecture:
   - `api/src/error.rs` (`ApiError` → `{ "error": code, "message": string }`)
   - `api/src/*.rs` (HTTP handlers)
   - `db/src/queries/*.rs` (`sqlx` queries)
-  - `domain/src/lib.rs` (`Role`, `DomainError`, `FlagContext`)
+  - `domain/src/lib.rs` (`Role`, `DomainError`)
   - `excel/` & `pdf/` (`.xlsx` import/export, packing-slip PDF)
 
 ## Invariants & Gotchas
 - **HMAC contract**: `src/lib/server/api-client.ts` and `admin-operations-rust/crates/api/src/auth.rs` must stay in sync. Any mismatch returns `401`.
 - **Error propagation**: Rust `ApiError` hides `sqlx::Error` / `anyhow::Error` behind `500 { "error": "internal", "message": "internal error" }` (details logged via `tracing`). SvelteKit `internalFetch` throws `InternalApiError(status, code, message)`.
-- **Stale comments**: `_rust-dispatch.ts` still has a pre-cutover header comment mentioning SQL fallback; in reality, there is no SQL fallback anymore.
+- **No SQL fallback**: `_rust-dispatch.ts` forwards every call to Rust; there is no local SQL path.
+- **Migrations**: embedded at compile time from `admin-operations-rust/migrations/`. Adding a migration requires recompiling the `db` crate (`cargo` detects changes via `sqlx::migrate!`).
 - **Request correlation**: `X-Request-Id` is minted in `src/hooks.server.ts`, forwarded by `api-client.ts` (not HMAC-signed), and propagated by `tower_http` in Rust.
 
 ## Verification Commands

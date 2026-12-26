@@ -23,7 +23,7 @@ SSR → Rust API → Postgres:
 - No stubs, no mocks, no fake DB layer.
 
 **Q2 — Split unit from integration.** Worth doing; PR #2 does it.
-`crates/{excel,pdf,domain,flags-tui}` have ~66 pure `#[test]` and zero
+`crates/{excel,pdf,domain}` have ~66 pure `#[test]` and zero
 `sqlx::test`. New `rust-unit` CI job runs those with no Postgres and no
 migrations.
 

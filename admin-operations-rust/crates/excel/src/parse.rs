@@ -1,5 +1,5 @@
 //! `calamine` → `ParsedWorkbook` adapter. Mirrors
-//! `parseExcelBufferAsyncWithMeta` in `src/lib/excel/parse.ts`.
+//! `parseExcelBufferAsyncWithMeta` in `src/lib/excel/parse.ts` (removed; see git history at 3bfb387e / f8bf2716).
 //!
 //! Only sheet 1 is read for data (the real-client weekly workbook has
 //! 7 sheets; sheets 2..N are packing-slip templates). `extra_sheet_count`

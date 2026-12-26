@@ -1,4 +1,4 @@
-//! Excel export pipeline. Mirrors `src/lib/excel/export/*.ts` 1:1 —
+//! Excel export pipeline. Mirrors `src/lib/excel/export/*.ts` (removed; see git history at 3bfb387e / f8bf2716) 1:1 —
 //! same column headers, same column widths, same fill colours, same
 //! sort tuples. Each generator is a single `pub async fn generate(pool,
 //! from, to) -> Result<Vec<u8>, ExportError>` so the HTTP handler stays

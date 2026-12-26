@@ -70,9 +70,6 @@ if [[ "${POSTGRES_HOST:-}" == "db" ]]; then
     export POSTGRES_HOST=127.0.0.1
 fi
 
-# Make sure the Rust workspace sees the latest migrations.
-bash scripts/sync-rust-migrations.sh
-
 # Ensure the DB is actually up and migrated before probing types.
 # The macro checks column names + nullability against the live
 # schema, so an un-migrated DB silently produces wrong cache rows.
