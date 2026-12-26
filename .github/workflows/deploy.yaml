@@ -13,7 +13,8 @@ name: Deploy
 #         service's source to the GHCR image URL. This bypasses
 #         Railway's dashboard-state entirely — the mutation is the
 #         source of truth for what gets pulled.
-#      b. Calls `railway redeploy` to trigger the actual swap.
+#      b. Calls `serviceInstanceDeployV2` (GraphQL) to trigger the swap.
+#         No Railway CLI is used; every step is a GraphQL call.
 #
 # Why force-set source via GraphQL on every deploy:
 #   Railway's dashboard-only wiring kept failing with "unable to
@@ -87,13 +88,6 @@ jobs:
       IMAGE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
 
     steps:
-      - name: Install Railway CLI
-        # Pin v4 — v3.23.0 silently rejects the current project-token
-        # format Railway's dashboard mints, returning `Unauthorized`
-        # from `railway whoami` with no useful error. v4 accepts the
-        # same `RAILWAY_TOKEN` env var and supports `redeploy`.
-        run: npm install -g @railway/cli@4
-
       # Resolve the service ID for this matrix entry via Railway's
       # GraphQL API. The project token self-identifies project +
       # environment; we query the project's service list and match
