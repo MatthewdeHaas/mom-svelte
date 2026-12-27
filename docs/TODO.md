@@ -6,18 +6,6 @@ elsewhere.
 
 ## Open
 
-### 1. Generate TypeScript types from the Rust API
-
-`src/lib/types.ts` (405 lines, 51 exported types) mirrors the Rust structs by
-hand. A field rename in Rust compiles fine and fails only at runtime.
-
-- Preferred: derive `ts-rs` on the response and request structs in
-  `admin-operations-rust/crates/api` and `crates/db`, and write the output to
-  `src/lib/generated/`.
-- Alternative: utoipa for an OpenAPI document, then `openapi-typescript`.
-- Done when: `src/lib/types.ts` re-exports the generated types, and a check
-  fails when the generated files are stale.
-
 ### 2. Split `_rust-dispatch.ts` by domain
 
 `src/lib/server/queries/_rust-dispatch.ts` is 1,751 lines and holds every
@@ -37,6 +25,19 @@ Pages over 500 lines:
 
 Extract a component only when a change already touches that section. No
 standalone sweep.
+
+## Done
+
+### 1. Generate TypeScript types from the Rust API (#33)
+
+ts-rs derives on the orders and recipes structs in `crates/db` and
+`crates/api`. Output is in `src/lib/generated/`. `pnpm types:check` fails when
+it is stale. Decision log and local-dev notes are in `docs/architecture.md`.
+
+Still hand-written in `src/lib/types.ts`: companies, menus, ingredients,
+persons, invites, financials and excel. Extend the derives domain by domain.
+Dates there are still `Date`, which is the app shape the BFF produces. Revisit
+when the conversion moves.
 
 ## Dropped
 
