@@ -7,7 +7,7 @@ architecture context in `docs/architecture.md`.
 
 Two Railway services from this repo, one shared Postgres:
 
-- **SvelteKit** (Node). Nix-built OCI image (`nix build .#web-image`), `Dockerfile.prod` kept as rollback only. Public URL.
+- **SvelteKit** (Node). Nix-built OCI image (`nix build .#web-image`). Public URL.
 - **Rust API** (Nix-built OCI image, `.#api-image`). Private only — not
   publicly reachable; SvelteKit talks to it over the Railway private
   network.
@@ -88,7 +88,7 @@ startup against the shared Postgres
 `_sqlx_migrations` (SHA-384).
 
 The SvelteKit container no longer runs the TS migrator. Its `CMD` only
-starts the Node server (`CMD ["node", "build"]`, same in the Nix image and in `Dockerfile.prod`). Admin
+starts the Node server (`CMD ["node", "build"]`). Admin
 seeding is NOT run at container start; it's an explicit one-off, e.g.
 `pnpm seed:admin` from a dev shell with `DATABASE_URL` pointing at the
 target DB. The TS migrator and its `migrations` (sha256) ledger

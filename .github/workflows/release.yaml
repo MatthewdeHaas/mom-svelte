@@ -15,8 +15,7 @@ name: Release
 #   4. Prune untagged GHCR versions.
 #
 # Both images are built entirely by Nix; this workflow never runs cargo,
-# pnpm, or `docker build`. Dockerfile.prod is kept only as a rollback
-# path until the Nix web image has run cleanly in prod (see docs/ops.md).
+# pnpm, or `docker build`. Images are Nix-built; rollback is by image_sha.
 #
 # The downstream `deploy.yaml` watches this workflow (not CI) and
 # fires its Railway deploy on successful completion.
@@ -60,16 +59,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v6
-
-      - name: Free disk space
-        uses: jlumbroso/free-disk-space@main
-        with:
-          tool-cache: true
-          android: true
-          dotnet: true
-          haskell: true
-          large-packages: false
-          swap-storage: false
 
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@main
@@ -132,16 +121,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v6
-
-      - name: Free disk space
-        uses: jlumbroso/free-disk-space@main
-        with:
-          tool-cache: true
-          android: true
-          dotnet: true
-          haskell: true
-          large-packages: false
-          swap-storage: false
 
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@main

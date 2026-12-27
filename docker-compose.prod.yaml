@@ -1,9 +1,6 @@
 services:
   web:
     image: ${WEB_IMAGE:-ghcr.io/matthewdehaas/mom-svelte:latest}
-    build:
-      context: .
-      dockerfile: Dockerfile.prod
     restart: always
     ports:
       - "3000:3000"
