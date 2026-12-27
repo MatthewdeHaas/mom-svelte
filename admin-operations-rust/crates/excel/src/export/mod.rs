@@ -32,4 +32,6 @@ pub enum ExportError {
     Io(std::io::Error),
     #[error("non-utf8 content in docProps/core.xml: {0}")]
     Utf8(std::string::FromUtf8Error),
+    #[error("shopping list incomplete: {0}")]
+    Incomplete(String),
 }
