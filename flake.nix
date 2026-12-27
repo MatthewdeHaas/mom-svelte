@@ -210,7 +210,6 @@
             pkg-config
             openssl
             sqlx-cli
-            railway
             cargo-nextest
           ]);
 
@@ -219,7 +218,6 @@
             echo "Rust $(rustc --version | cut -d' ' -f2) 🦀"
             echo "Node $(node --version) 🟢"
             echo "sqlx-cli  $(sqlx --version 2>/dev/null | cut -d' ' -f2 || echo missing) 🗄️"
-            echo "railway   $(railway --version 2>/dev/null | awk '{print $NF}' || echo missing) 🚂"
           '';
         };
 

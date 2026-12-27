@@ -39,7 +39,7 @@ All dev commands assume Docker Desktop is running.
 | `docker compose down` | Stop and remove containers (data volume persists) |
 | `docker compose down -v` | Stop containers **and wipe the dev DB volume** |
 | `docker compose logs -f web` | Tail the web container logs |
-| `pnpm seed:admin` | Upsert the admin user defined in `.env` → `ADMIN_EMAIL` |
+| `scripts/rust.sh --seed-admin` | Upsert admin users from `.env` (`ADMIN_EMAILS`); runs via `up.sh` |
 
 > `pnpm dev` reads `.env` directly and connects to `localhost:5432` (the Docker-exposed port). It does **not** require the Docker web container — just the `db` service.
 
@@ -112,7 +112,7 @@ bash scripts/dev-up.sh          # brings it back up, migrates, seeds admin
 |---|---|---|
 | `dev-up.sh` | `scripts/dev-up.sh` | Boots docker-compose (db + rust-api); Rust API migrates on its own startup |
 | `reset-test-db.sh` | `scripts/reset-test-db.sh` | Wipe + rebuild `meals_test` (runs `sqlx migrate run` internally) |
-| `seed-admin.ts` | `scripts/seed-admin.ts` | Upsert admin user from `ADMIN_EMAIL` |
+| `api seed-admin` | `admin-operations-rust/crates/api/src/seed_admin.rs` | Upsert admin users from `ADMIN_EMAILS` |
 
 ---
 

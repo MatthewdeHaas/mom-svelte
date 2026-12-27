@@ -21,22 +21,19 @@
 # (see admin-operations-rust/crates/api/src/main.rs). Nothing to do
 # from this script.
 #
-# Admin login: pnpm run seed:admin runs on every up.sh (idempotent).
+# Admin login: `api seed-admin --reset-password` runs on every up.sh (idempotent).
 # Credentials come from .env:
 #   ADMIN_EMAILS / ADMIN_EMAIL   — who to seed as admin
 #   ADMIN_INITIAL_PASSWORD       — their initial password (REQUIRED
 #                                  for password login; if unset,
-#                                  seed:admin creates the user row
+#                                  seed-admin creates the user row
 #                                  but no credential account, and
 #                                  you can't log in).
 #
 # Flags:
 #   --fresh       Nuke the postgres volume before starting (destroys
-#                 all local data). Does NOT imply --seed; a fresh db
-#                 gets migrations + the admin upsert only.
-#   --seed        Run seed:dev after admin seed (destructive wipe +
-#                 reseed of app data; prompts before running). Can
-#                 combine with --fresh.
+#                 all local data). A fresh db gets migrations + the
+#                 admin upsert.
 #   --no-follow   Don't tail the Rust API log; return the terminal
 #                 after the API binds :8080.
 #   -h | --help   Show this help.
@@ -44,19 +41,16 @@
 # Examples:
 #   ./scripts/up.sh                 # idempotent bring-up, tail Rust log
 #   ./scripts/up.sh --fresh         # wipe db, migrate, seed admin
-#   ./scripts/up.sh --fresh --seed  # wipe db, migrate, seed admin + dev
 #   ./scripts/up.sh --no-follow     # bring up, return terminal
 
 set -euo pipefail
 
 FRESH=false
-SEED=false
 FOLLOW=true
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --fresh)     FRESH=true;  shift ;;
-    --seed)      SEED=true;   shift ;;
     --no-follow) FOLLOW=false; shift ;;
     -h|--help)
       sed -n '2,50p' "$0" | sed 's/^# \{0,1\}//'
@@ -64,7 +58,7 @@ while [[ $# -gt 0 ]]; do
       ;;
     *)
       echo "Unknown flag: $1" >&2
-      echo "Usage: $0 [--fresh] [--seed] [--no-follow]" >&2
+      echo "Usage: $0 [--fresh] [--no-follow]" >&2
       exit 1
       ;;
   esac
@@ -79,7 +73,7 @@ RUST_PID_PATH="$REPO_ROOT/admin-operations-rust/.rust-api.pid"
 # bash will parse them as redirects/history/variable-expansion. The
 # consumers that need .env already read it themselves:
 #   - docker compose      — reads .env natively from CWD
-#   - pnpm run seed:admin — Node scripts use dotenv
+#   - rust.sh --seed-admin — reads ADMIN_* exported above
 # scripts/rust.sh only needs DATABASE_URL + INTERNAL_AUTH_SECRET, so
 # extract those two directly without shell interpretation.
 env_get() {
@@ -92,20 +86,13 @@ if [ -f "$REPO_ROOT/.env" ]; then
   INTERNAL_AUTH_SECRET_V="$(env_get INTERNAL_AUTH_SECRET)"
   export DATABASE_URL="postgresql://${POSTGRES_USER_V}:${POSTGRES_PASSWORD_V}@localhost:5432/${POSTGRES_DB_V}"
   export INTERNAL_AUTH_SECRET="$INTERNAL_AUTH_SECRET_V"
+  export ADMIN_EMAILS="$(env_get ADMIN_EMAILS)"
+  export ADMIN_INITIAL_PASSWORD="$(env_get ADMIN_INITIAL_PASSWORD)"
 fi
 
 if [ "$FRESH" = true ]; then
   echo "⚠️  --fresh: dropping compose stack + postgres volume..."
   docker compose down -v
-fi
-
-if [ "$SEED" = true ]; then
-  echo "⚠️  --seed will wipe + reseed app data (seed:dev is destructive)."
-  read -r -p "    Continue? [y/N] " reply
-  case "$reply" in
-    y|Y|yes|YES) ;;
-    *) echo "Aborted."; exit 1 ;;
-  esac
 fi
 
 # ── Postgres (compose) ──────────────────────────────────────────────
@@ -122,13 +109,10 @@ done
 echo "Running migrations (Rust: api migrate)..."
 "$REPO_ROOT/scripts/rust.sh" --migrate
 
-echo "Seeding admin (idempotent upsert)..."
-pnpm run seed:admin
-
-if [ "$SEED" = true ]; then
-  echo "Seeding dev data..."
-  pnpm run seed:dev
-fi
+echo "Seeding admin (Rust: api seed-admin --reset-password)..."
+# Dev-only: --reset-password re-applies ADMIN_INITIAL_PASSWORD on every start,
+# as the old Node seed did. Production runs must not pass it.
+"$REPO_ROOT/scripts/rust.sh" --seed-admin --reset-password
 
 # ── Rust API (host-side, backgrounded) ──────────────────────────────
 echo "Starting Rust API via nix develop (first run compiles — can take a few min)..."
