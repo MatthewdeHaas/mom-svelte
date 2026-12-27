@@ -100,7 +100,7 @@ endpoint twice, compare sha256 digests.
 ## Local dev
 
 ```sh
-docker compose up -d db                                           # Postgres
+pg-dev start                                                      # Postgres 18 (flake)
 pnpm dev                                                          # SvelteKit on 5173
 bash -c '. .direnv/flake-profile-*.rc && cd admin-operations-rust && cargo run -p api'
 ```

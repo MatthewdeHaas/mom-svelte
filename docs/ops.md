@@ -146,7 +146,7 @@ documented in `docs/internal-auth.md`.
 - **Prod:** Railway managed Postgres. Backups via Railway's native
   snapshots; retention per plan. Restore flow: Railway UI → snapshot
   → restore to new DB → repoint `DATABASE_URL` on both services.
-- **Local:** `docker compose up -d db`.
+- **Local:** `pg-dev start` (Postgres 18 from the flake; data in `.nix-pg/`).
 
 Never run raw `postgres` / `pg_ctl` locally — always use the compose
 service so credentials, port, and volume stay consistent with the
@@ -177,7 +177,7 @@ only triggers builds, it doesn't pass variables.
 
 ## Local troubleshooting
 
-- `docker compose logs db` — Postgres logs.
+- `.nix-pg/postgres.log` — local Postgres logs (`pg-dev psql` to query).
 - `pnpm dev` — SvelteKit on 5173.
 - `cd admin-operations-rust && cargo run -p api` — Rust on 8080.
 

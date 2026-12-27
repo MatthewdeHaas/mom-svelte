@@ -192,10 +192,113 @@
             User = "1000:1000";
           };
         };
+
+        # ---- Local Postgres 18 (replaces the docker compose db) ------------
+        # State lives outside the Nix store, in ${PG_ROOT:-$PWD/.nix-pg}:
+        #   data/  cluster   sock/  unix socket dir   postgres.log
+        # Listens on 127.0.0.1 only. Auth is trust: this is local dev only.
+        pgPkg = pkgs.postgresql_18 or pkgs.postgresql;
+        pgCtl = pkgs.writeShellApplication {
+          name = "pg-dev";
+          runtimeInputs = [ pgPkg ];
+          text = ''
+            PG_ROOT="''${PG_ROOT:-$PWD/.nix-pg}"
+            data_dir="$PG_ROOT/data"
+            sock_dir="$PG_ROOT/sock"
+            log_file="$PG_ROOT/postgres.log"
+            pg_port="''${POSTGRES_PORT:-5432}"
+            db_user="''${POSTGRES_USER:-postgres}"
+            db_name="''${POSTGRES_DB:-meals_dev}"
+
+            usage() {
+              cat <<EOF
+            usage: pg-dev <command>
+              start    initialise (first run) and start Postgres on 127.0.0.1:$pg_port
+              stop     stop Postgres (fast shutdown)
+              status   show whether it is running
+              psql ... run psql against $db_name (extra args are passed through)
+              reset    stop and DELETE the cluster in $PG_ROOT (asks first)
+            state: $PG_ROOT
+            EOF
+            }
+
+            running() {
+              [ -f "$data_dir/postmaster.pid" ] && pg_ctl -D "$data_dir" status >/dev/null 2>&1
+            }
+
+            cmd_start() {
+              mkdir -p "$data_dir" "$sock_dir"
+              if running; then
+                echo "pg-dev: already running on 127.0.0.1:$pg_port"
+              else
+                if [ ! -f "$data_dir/PG_VERSION" ]; then
+                  echo "pg-dev: initialising cluster in $data_dir (user $db_user)"
+                  initdb -D "$data_dir" -U "$db_user" --auth=trust --encoding=UTF8 --locale=C.UTF-8 >/dev/null
+                fi
+                pg_ctl -D "$data_dir" -l "$log_file" -w -t 60 \
+                  -o "-k $sock_dir -p $pg_port -c listen_addresses=127.0.0.1" start >/dev/null
+              fi
+              for _ in $(seq 1 30); do
+                pg_isready -q -h 127.0.0.1 -p "$pg_port" -U "$db_user" && break
+                sleep 1
+              done
+              pg_isready -h 127.0.0.1 -p "$pg_port" -U "$db_user" >/dev/null || { echo "pg-dev: not ready, see $log_file" >&2; exit 1; }
+              exists=$(psql -h "$sock_dir" -p "$pg_port" -U "$db_user" -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = '$db_name'")
+              if [ "$exists" != 1 ]; then
+                createdb -h "$sock_dir" -p "$pg_port" -U "$db_user" "$db_name"
+                echo "pg-dev: created database $db_name"
+              fi
+              echo "pg-dev: ready at postgresql://$db_user@127.0.0.1:$pg_port/$db_name"
+            }
+
+            cmd_stop() {
+              if running; then
+                pg_ctl -D "$data_dir" -m fast -w stop >/dev/null
+                echo "pg-dev: stopped"
+              else
+                echo "pg-dev: not running"
+              fi
+            }
+
+            cmd_status() {
+              if running; then
+                pg_ctl -D "$data_dir" status | head -1
+                pg_isready -h 127.0.0.1 -p "$pg_port" -U "$db_user"
+              else
+                echo "pg-dev: not running (state: $PG_ROOT)"
+                exit 3
+              fi
+            }
+
+            cmd_psql() {
+              exec psql -h "$sock_dir" -p "$pg_port" -U "$db_user" -d "$db_name" "$@"
+            }
+
+            cmd_reset() {
+              printf 'This deletes the local Postgres cluster in %s. Type yes to continue: ' "$PG_ROOT"
+              read -r reply
+              [ "$reply" = yes ] || { echo "aborted"; exit 1; }
+              cmd_stop
+              rm -rf "$data_dir" "$sock_dir" "$log_file"
+              echo "pg-dev: cluster removed"
+              cmd_start
+            }
+
+            case "''${1:-}" in
+              start)  cmd_start ;;
+              stop)   cmd_stop ;;
+              status) cmd_status ;;
+              psql)   shift; cmd_psql "$@" ;;
+              reset)  cmd_reset ;;
+              -h|--help|help|"") usage ;;
+              *) usage; exit 2 ;;
+            esac
+          '';
+        };
       in
       {
         packages = {
-          inherit api web;
+          inherit api web pgCtl;
           default = api;
         } // staticPackages // lib.optionalAttrs isX86Linux { web-image = webImage; };
 
@@ -203,8 +306,12 @@
           drv = api;
         };
 
+        apps.pg = flake-utils.lib.mkApp {
+          drv = pgCtl;
+        };
+
         devShells.default = pkgs.mkShell {
-          packages = [ rustToolchain ] ++ (with pkgs; [
+          packages = [ rustToolchain pgCtl pgPkg ] ++ (with pkgs; [
             nodejs_26
             pnpm_10
             pkg-config

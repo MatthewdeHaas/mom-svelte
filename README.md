@@ -33,20 +33,20 @@ All dev commands assume Docker Desktop is running.
 
 | Command | What it does |
 |---|---|
-| `pnpm dev` | Start the Vite dev server (port 5173) against the Docker DB |
-| `bash scripts/dev-up.sh` | `docker compose up` + migrate + seed admin, then tail logs |
-| `docker compose up -d` | Start DB + web container in the background |
-| `docker compose down` | Stop and remove containers (data volume persists) |
-| `docker compose down -v` | Stop containers **and wipe the dev DB volume** |
-| `docker compose logs -f web` | Tail the web container logs |
+| `./scripts/up.sh` | Start Postgres (`pg-dev`), migrate, seed the admin, start the Rust API |
+| `./scripts/down.sh` | Stop the Rust API and Postgres (data is kept) |
+| `pnpm dev` | Start the Vite dev server (port 5173) |
+| `pg-dev start` / `pg-dev stop` / `pg-dev status` | Manage only the local Postgres 18 |
+| `pg-dev psql` | Open psql on the dev database |
+| `pg-dev reset` | Delete the local database cluster (asks first) |
 | `scripts/rust.sh --seed-admin` | Upsert admin users from `.env` (`ADMIN_EMAILS`); runs via `up.sh` |
 
-> `pnpm dev` reads `.env` directly and connects to `localhost:5432` (the Docker-exposed port). It does **not** require the Docker web container — just the `db` service.
+Postgres 18 is provided by the flake, not Docker. Data is in `.nix-pg/` (gitignored). `pg-dev` listens on `127.0.0.1:5432`.
 
-To run only the database without the web container:
+To run only the database:
 
 ```sh
-docker compose up -d db
+pg-dev start
 pnpm dev
 ```
 
@@ -95,13 +95,13 @@ kill <PID>
 |---|---|
 | `pnpm db:reset-test` | Drop + recreate `meals_test`, apply all migrations |
 | `pnpm migrate` | Apply pending migrations to `meals_test` (reads `.env.test`) |
-| `docker compose down -v` | Wipe the dev DB volume entirely (destructive) |
+| `pg-dev reset` | Delete the local dev database cluster (destructive; asks first) |
 
 To wipe and rebuild the **dev** database:
 
 ```sh
-docker compose down -v          # removes the postgres_data volume
-bash scripts/dev-up.sh          # brings it back up, migrates, seeds admin
+pg-dev reset                    # deletes .nix-pg/data (asks first)
+./scripts/up.sh                 # re-initialises, migrates, seeds admin
 ```
 
 ---
@@ -110,7 +110,7 @@ bash scripts/dev-up.sh          # brings it back up, migrates, seeds admin
 
 | Script | File | Notes |
 |---|---|---|
-| `dev-up.sh` | `scripts/dev-up.sh` | Boots docker-compose (db + rust-api); Rust API migrates on its own startup |
+| `up.sh` / `down.sh` | `scripts/up.sh`, `scripts/down.sh` | Start/stop Postgres (`pg-dev`) and the Rust API; the API migrates on startup |
 | `reset-test-db.sh` | `scripts/reset-test-db.sh` | Wipe + rebuild `meals_test` (runs `sqlx migrate run` internally) |
 | `api seed-admin` | `admin-operations-rust/crates/api/src/seed_admin.rs` | Upsert admin users from `ADMIN_EMAILS` |
 
