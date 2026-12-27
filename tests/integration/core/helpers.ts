@@ -13,7 +13,7 @@ export interface TestContext {
 }
 
 /**
- * Reads connection details from env vars (same ones Docker Compose exports).
+ * Reads connection details from env vars (the POSTGRES_* set in .env.test).
  * Override in your .env.test or CI environment as needed.
  */
 function makePool(): Pool {

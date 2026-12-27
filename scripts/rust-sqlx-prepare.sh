@@ -73,9 +73,9 @@ fi
 # Ensure the DB is actually up and migrated before probing types.
 # The macro checks column names + nullability against the live
 # schema, so an un-migrated DB silently produces wrong cache rows.
-if ! docker compose ps db --format '{{.Status}}' 2>/dev/null | grep -q 'Up'; then
-    echo "rust-sqlx-prepare: starting Docker postgres" >&2
-    docker compose up -d db
+if ! pg-dev status >/dev/null 2>&1; then
+    echo "rust-sqlx-prepare: starting local Postgres (pg-dev)" >&2
+    pg-dev start >/dev/null
 fi
 
 echo "rust-sqlx-prepare: applying migrations"

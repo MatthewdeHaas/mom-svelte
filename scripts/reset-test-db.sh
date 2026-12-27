@@ -27,13 +27,12 @@ done < .env.test
 
 DB_URL="postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@${POSTGRES_HOST}:5432"
 
-# Prefer host psql; fall back to the running `db` container so a
-# machine without libpq installed can still reset the test DB.
-if command -v psql >/dev/null 2>&1; then
-  run_psql() { psql "$@"; }
-else
-  run_psql() { docker compose exec -T db psql "$@"; }
+# psql comes from the flake devShell (nix develop / direnv).
+if ! command -v psql >/dev/null 2>&1; then
+  echo "[db:reset-test] psql not found: run this inside the nix devShell" >&2
+  exit 1
 fi
+run_psql() { psql "$@"; }
 
 echo "[db:reset-test] Dropping and recreating ${POSTGRES_DB}..."
 run_psql "${DB_URL}/postgres" -c "DROP DATABASE IF EXISTS ${POSTGRES_DB};"

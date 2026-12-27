@@ -67,8 +67,8 @@ cache.
 
 ## Local development
 
-`docker-compose up` brings both services up together with a shared
-secret from `.env`. The Rust container image is built by Nix (`.#api-image`).
+`./scripts/up.sh` starts Postgres and the Rust API, and `pnpm dev` runs
+SvelteKit. Both services read the shared secret from `.env`. The Rust container image is built by Nix (`.#api-image`).
 
 For bare-metal Rust dev (faster incremental builds):
 

@@ -32,7 +32,7 @@ pidfile is present.
 ./scripts/up.sh --fresh         # wipe db, migrate, seed admin
 ```
 
-`--fresh` nukes the `postgres_data` compose volume before starting.
+`--fresh` deletes the local Postgres cluster (`pg-dev reset`, asks first) before starting.
 A fresh db gets migrations and the admin upsert. There is no dev-data
 seed: the old Node seeds were removed.
 
@@ -99,7 +99,7 @@ pending migrations as a side effect.
 | Flag          | Effect                                                       |
 | ------------- | ------------------------------------------------------------ |
 | _(none)_      | Idempotent bring-up; tails Rust API log at the end.          |
-| `--fresh`     | `docker compose down -v` first (destroys db volume).         |
+| `--fresh`     | `pg-dev reset` first (deletes the local db cluster, asks).   |
 | `--no-follow` | Skip tailing the Rust log; return the terminal.              |
 | `-h`/`--help` | Print flag reference.                                        |
 

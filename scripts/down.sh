@@ -2,8 +2,7 @@
 # Tear down the local dev stack.
 #
 # Stops the host-side Rust API (via pidfile written by scripts/rust.sh)
-# and the compose Postgres container. Default: preserve the postgres
-# volume. Re-running ./scripts/up.sh afterwards brings everything
+# and the local Postgres (pg-dev stop). Default: preserve the data. Re-running ./scripts/up.sh afterwards brings everything
 # back with data intact.
 #
 # Flags:
@@ -59,12 +58,12 @@ else
   echo "No Rust API pidfile — assuming it's not running."
 fi
 
-# ── Compose (Postgres) ──────────────────────────────────────────────
+# ── Postgres (pg-dev) ───────────────────────────────────────────────
 if [ "$VOLUMES" = true ]; then
-  echo "⚠️  --volumes: stopping Postgres and removing volume..."
-  docker compose down -v
+  echo "⚠️  --volumes: deleting the local Postgres cluster..."
+  pg-dev reset
 else
-  docker compose down
+  pg-dev stop
 fi
 
 echo "Stack down."

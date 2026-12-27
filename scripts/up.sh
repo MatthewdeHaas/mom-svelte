@@ -2,7 +2,7 @@
 # Bring up the local dev stack.
 #
 # Two processes:
-#   - Postgres  → docker compose up -d db
+#   - Postgres  → pg-dev start  (Nix-managed Postgres 18; see flake.nix)
 #   - Rust API  → nix develop + cargo run -p api  (host-side, backgrounded)
 #
 # SvelteKit stays on the host; run `pnpm dev` in another terminal.
@@ -31,7 +31,7 @@
 #                                  you can't log in).
 #
 # Flags:
-#   --fresh       Nuke the postgres volume before starting (destroys
+#   --fresh       Delete the local Postgres cluster before starting (destroys
 #                 all local data). A fresh db gets migrations + the
 #                 admin upsert.
 #   --no-follow   Don't tail the Rust API log; return the terminal
@@ -72,7 +72,6 @@ RUST_PID_PATH="$REPO_ROOT/admin-operations-rust/.rust-api.pid"
 # (angle-bracket email addresses, '!' in secrets, '$' in URLs) and
 # bash will parse them as redirects/history/variable-expansion. The
 # consumers that need .env already read it themselves:
-#   - docker compose      — reads .env natively from CWD
 #   - rust.sh --seed-admin — reads ADMIN_* exported above
 # scripts/rust.sh only needs DATABASE_URL + INTERNAL_AUTH_SECRET, so
 # extract those two directly without shell interpretation.
@@ -84,25 +83,27 @@ if [ -f "$REPO_ROOT/.env" ]; then
   POSTGRES_PASSWORD_V="$(env_get POSTGRES_PASSWORD)"
   POSTGRES_DB_V="$(env_get POSTGRES_DB)"
   INTERNAL_AUTH_SECRET_V="$(env_get INTERNAL_AUTH_SECRET)"
-  export DATABASE_URL="postgresql://${POSTGRES_USER_V}:${POSTGRES_PASSWORD_V}@localhost:5432/${POSTGRES_DB_V}"
+  # pg-dev reads these to pick the user, port and database it manages.
+  export POSTGRES_USER="$POSTGRES_USER_V"
+  export POSTGRES_DB="$POSTGRES_DB_V"
+  export POSTGRES_PORT="$(env_get POSTGRES_PORT)"
+  export POSTGRES_PORT="${POSTGRES_PORT:-5432}"
+  export DATABASE_URL="postgresql://${POSTGRES_USER_V}:${POSTGRES_PASSWORD_V}@localhost:${POSTGRES_PORT}/${POSTGRES_DB_V}"
   export INTERNAL_AUTH_SECRET="$INTERNAL_AUTH_SECRET_V"
   export ADMIN_EMAILS="$(env_get ADMIN_EMAILS)"
   export ADMIN_INITIAL_PASSWORD="$(env_get ADMIN_INITIAL_PASSWORD)"
 fi
 
 if [ "$FRESH" = true ]; then
-  echo "⚠️  --fresh: dropping compose stack + postgres volume..."
-  docker compose down -v
+  echo "⚠️  --fresh: deleting the local Postgres cluster (pg-dev reset)..."
+  pg-dev reset
 fi
 
 # ── Postgres (compose) ──────────────────────────────────────────────
-echo "Starting Postgres..."
-docker compose up -d db
-
-echo "Waiting for db to be healthy..."
-until [ "$(docker compose ps db --format '{{.Health}}' 2>/dev/null)" = "healthy" ]; do
-  sleep 1
-done
+echo "Starting Postgres (pg-dev)..."
+# `pg-dev start` initialises the cluster on first run, starts it, waits
+# until it accepts connections, and creates the database if missing.
+pg-dev start
 
 # Migrations first: the Rust API owns the schema (api migrate). The admin
 # seed reads the `user` table, which does not exist on a fresh database.
@@ -143,7 +144,7 @@ done
 
 echo ""
 echo "Local stack up:"
-echo "  db       → :5432 (docker compose)"
+echo "  db       → 127.0.0.1:5432 (pg-dev)"
 echo "  rust-api → :8080 (host, pid $RUST_PID)"
 echo "  svelte   → run 'pnpm dev' in another terminal (:5173)"
 echo ""

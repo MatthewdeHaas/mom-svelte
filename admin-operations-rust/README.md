@@ -29,7 +29,7 @@ cargo check --workspace
 
 ```sh
 # From repo root
-docker compose up -d db                            # Postgres on 5432
+pg-dev start                                       # Postgres 18 on 127.0.0.1:5432 (flake)
 INTERNAL_AUTH_SECRET=dev-secret-change-me \
   DATABASE_URL="postgresql://..." \
   cargo run -p api                                 # serves on :8080

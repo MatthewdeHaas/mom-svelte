@@ -9,7 +9,7 @@ Meals on the Move operations & client portal. Two-service architecture:
 
 ## Environment & Tooling (macOS + Nix)
 - No Homebrew or global toolchains. Enter the dev shell via `direnv` / `nix develop` (`flake.nix`).
-- Local dev loop: `scripts/up.sh` / `scripts/down.sh` (Postgres in Docker Compose; Rust API & SvelteKit run host-side via Nix).
+- Local dev loop: `scripts/up.sh` / `scripts/down.sh`. Postgres 18 is run by `pg-dev` from `flake.nix` (state in `.nix-pg/`). The Rust API and SvelteKit run host-side via Nix. There is no Docker for local dev.
 - DB migrations live in `admin-operations-rust/migrations/` and are embedded at compile time by Rust (`sqlx::migrate!`).
 
 ## Key Paths
