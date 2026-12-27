@@ -318,6 +318,8 @@
             openssl
             sqlx-cli
             cargo-nextest
+            jq
+            curl
           ]);
 
           shellHook = ''

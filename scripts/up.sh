@@ -35,6 +35,7 @@
 #                 all local data). A fresh db gets migrations + the
 #                 admin upsert.
 #   --no-follow   Don't tail the Rust API log; return the terminal
+#   --no-data     Skip seeding companies and recipes from data/
 #                 after the API binds :8080.
 #   -h | --help   Show this help.
 #
@@ -47,18 +48,20 @@ set -euo pipefail
 
 FRESH=false
 FOLLOW=true
+NO_DATA=false
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --fresh)     FRESH=true;  shift ;;
     --no-follow) FOLLOW=false; shift ;;
+    --no-data)   NO_DATA=true; shift ;;
     -h|--help)
       sed -n '2,50p' "$0" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
     *)
       echo "Unknown flag: $1" >&2
-      echo "Usage: $0 [--fresh] [--no-follow]" >&2
+      echo "Usage: $0 [--fresh] [--no-follow] [--no-data]" >&2
       exit 1
       ;;
   esac
@@ -141,6 +144,17 @@ until curl -sf -o /dev/null "http://localhost:8080/healthz" 2>/dev/null; do
     echo "  still compiling/starting... (${tries}×2s elapsed; tail $RUST_LOG_PATH for progress)"
   fi
 done
+
+# ── Data (companies + recipes from data/, via the running API) ─────
+# Skipped with --no-data, or when data/ is absent. See scripts/seed-data.sh.
+if [ "$NO_DATA" = true ]; then
+  echo "Skipping data seed (--no-data)."
+elif [ -d "$REPO_ROOT/data" ]; then
+  echo "Seeding companies and recipes from data/..."
+  "$REPO_ROOT/scripts/seed-data.sh"
+else
+  echo "No data/ directory; skipping data seed."
+fi
 
 echo ""
 echo "Local stack up:"

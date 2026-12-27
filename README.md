@@ -73,8 +73,22 @@ Three processes run during development:
    the user from `ADMIN_EMAILS` and sets their password to
    `ADMIN_INITIAL_PASSWORD`. Locally, the password always follows `.env`.
 5. **Start the Rust API** in the background, on port 8080. Its log is
-   `admin-operations-rust/.rust-api.log`. Unless you pass `--no-follow`,
-   `up.sh` then tails that log.
+   `admin-operations-rust/.rust-api.log`.
+6. **Seed companies and recipes** from `data/` (`scripts/seed-data.sh`),
+   through the running API. Companies come from the orders workbook: every
+   customer the importer reports as missing is created. Recipes come from the
+   normalised recipes workbook and are upserted. The orders import needs both,
+   because an orders file with any missing company or recipe inserts nothing.
+   Then `data-doctor` maps each recipe name in the orders file onto the
+   recipe sheet: exact and whitespace/case matches are remapped, and close typos
+   are remapped when the digits are identical (`Scrambled Egg` → `Scrambled
+   eggs`). Every decision is printed. The result is written to
+   `data/<orders> - fixed.xlsx`, which is gitignored. The script ends by
+   listing the recipe names still blocking the orders import. Those are real
+   gaps and need a decision. Skip this step with `--no-data`. It's also skipped
+   when `data/` doesn't exist.
+
+Unless you pass `--no-follow`, `up.sh` then tails the API log.
 
 `./scripts/down.sh` stops the Rust API and Postgres. Your data stays in
 `.nix-pg/`. Running `up.sh` again is always safe.
