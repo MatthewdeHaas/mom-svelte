@@ -468,7 +468,7 @@ fn run_companies(args: &[&str]) -> Result<(), String> {
     }
 
     println!("Distinct Customer values ({}):", seen.len());
-    for (_k, (display, count)) in &seen {
+    for (display, count) in seen.values() {
         println!("  {display}  ({count})");
     }
 
@@ -789,7 +789,10 @@ fn cell_text(c: &Data) -> String {
 // ---------------------------------------------------------------------------
 
 fn norm_name(s: &str) -> String {
-    s.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase()
+    s.split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase()
 }
 
 fn levenshtein(a: &str, b: &str) -> usize {
@@ -815,7 +818,9 @@ fn load_recipe_column(path: &Path) -> Result<(Vec<Vec<Data>>, usize), String> {
         .first()
         .cloned()
         .ok_or_else(|| "no sheets".to_string())?;
-    let range = wb.worksheet_range(&sheet).map_err(|e| format!("read sheet: {e}"))?;
+    let range = wb
+        .worksheet_range(&sheet)
+        .map_err(|e| format!("read sheet: {e}"))?;
     let rows: Vec<Vec<Data>> = range.rows().map(|r| r.to_vec()).collect();
     let header = rows.first().ok_or_else(|| "empty sheet".to_string())?;
     let col = header
@@ -840,7 +845,9 @@ fn run_map_orders_recipes(args: &[&str]) -> Result<(), String> {
         if name.trim().is_empty() {
             continue;
         }
-        by_norm.entry(norm_name(&name)).or_insert_with(|| name.clone());
+        by_norm
+            .entry(norm_name(&name))
+            .or_insert_with(|| name.clone());
         targets.insert(name);
     }
 
