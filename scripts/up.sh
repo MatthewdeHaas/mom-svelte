@@ -117,6 +117,11 @@ until [ "$(docker compose ps db --format '{{.Health}}' 2>/dev/null)" = "healthy"
   sleep 1
 done
 
+# Migrations first: the Rust API owns the schema (api migrate). The admin
+# seed reads the `user` table, which does not exist on a fresh database.
+echo "Running migrations (Rust: api migrate)..."
+"$REPO_ROOT/scripts/rust.sh" --migrate
+
 echo "Seeding admin (idempotent upsert)..."
 pnpm run seed:admin
 

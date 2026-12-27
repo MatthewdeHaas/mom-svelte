@@ -15,14 +15,18 @@
 #   --background   Daemonize: redirect stdout/stderr to .rust-api.log,
 #                  write .rust-api.pid, exit 0 after the API binds :8080.
 #                  Used by up.sh. Default is foreground.
+#   --migrate      Run `api migrate` (migrations only) and exit. Used by
+#                  up.sh BEFORE seeding: a fresh DB has no tables yet.
 #   -h | --help    Print this header.
 
 set -euo pipefail
 
 BACKGROUND=false
+MIGRATE=false
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --background) BACKGROUND=true; shift ;;
+    --migrate)    MIGRATE=true; shift ;;
     -h|--help)
       sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
       exit 0
@@ -52,6 +56,10 @@ if [ -z "${INTERNAL_AUTH_SECRET:-}" ]; then
 fi
 
 CMD=(nix develop "$REPO_ROOT#default" --command bash -c "cd '$RUST_DIR' && cargo run --release -p api")
+
+if [ "$MIGRATE" = true ]; then
+  exec nix develop "$REPO_ROOT#default" --command bash -c "cd '$RUST_DIR' && cargo run --release -p api -- migrate"
+fi
 
 if [ "$BACKGROUND" = true ]; then
   # Clean any stale pidfile from a prior run that didn't shut down
