@@ -7,7 +7,10 @@
 #      message becomes POST /api/companies. A 409 (already exists) is fine.
 #   2. Recipes: POST the normalised recipes workbook to
 #      /api/recipe-imports/commit. It is an upsert, so re-running is safe.
-#   3. Report: preview the orders workbook again and list what still blocks
+#   3. Map: data-doctor pairs each orders recipe name with a recipe-sheet name
+#      (whitespace/case, then close typos with identical digits) and writes
+#      "<orders> - fixed.xlsx".
+#   4. Report: preview the fixed workbook and list what still blocks
 #      the orders import. This is reported, not treated as an error: some
 #      recipes simply aren't in the recipe sheet yet.
 #
@@ -96,12 +99,27 @@ body="${result%$'\n'*}"
 [ "$code" = 200 ] || die "recipe import failed with HTTP $code: $body"
 log "recipes: $(echo "$body" | jq -c '{recipes_created, recipes_updated, ingredients_created, rows_processed}')"
 
-# ── 3. Report what still blocks the orders import ───────────────────────────
-remaining="$(orders_preview | jq -r '.errors[].message | capture("^Recipe \"(?<n>.*)\" not found").n' 2>/dev/null | sort -u || true)"
+# ── 3. Map the orders' recipe names onto the recipe sheet ────────────────────
+# data-doctor writes "<stem> - fixed.xlsx": exact and whitespace/case matches are
+# remapped, and so are close typos (same digits, edit distance within a limit).
+# Each decision is printed. Names it can't match are left as they are.
+log "orders: mapping recipe names with data-doctor"
+(
+  cd "$REPO_ROOT/admin-operations-rust"
+  SQLX_OFFLINE=true cargo run -q --release -p excel --example data-doctor -- \
+    map-orders-recipes "$ORDERS_PATH" "$RECIPES_PATH"
+) | sed 's/^/  /' || die "data-doctor failed"
+FIXED_PATH="$(dirname "$ORDERS_PATH")/$(basename "$ORDERS_FILE" .xlsx) - fixed.xlsx"
+[ -f "$FIXED_PATH" ] || FIXED_PATH="$ORDERS_PATH"
+
+# ── 4. Report what still blocks the orders import ───────────────────────────
+# Checked against the database, so it reflects what's really there. Orders are
+# not imported here: any row error means nothing is inserted.
+remaining="$(api POST /api/import/preview -F "file=@$FIXED_PATH" | jq -r '.errors[].message | capture("^Recipe \"(?<n>.*)\" not found").n' 2>/dev/null | sort -u || true)"
 if [ -n "$remaining" ]; then
   count="$(printf '%s\n' "$remaining" | wc -l | tr -d ' ')"
-  log "orders still blocked by $count recipe name(s) not in the recipe sheet:"
+  log "orders still blocked by $count recipe name(s); fix these in the workbook or the recipe sheet:"
   printf '%s\n' "$remaining" | sed 's/^/  - /'
 else
-  log "orders: no missing companies or recipes"
+  log "orders: no missing companies or recipes; $(basename "$FIXED_PATH") is ready to import"
 fi

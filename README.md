@@ -79,9 +79,14 @@ Three processes run during development:
    customer the importer reports as missing is created. Recipes come from the
    normalised recipes workbook and are upserted. The orders import needs both,
    because an orders file with any missing company or recipe inserts nothing.
-   The script ends by listing any recipe names the orders still need that the
-   recipe sheet doesn't have. Skip this step with `--no-data`. It's also
-   skipped when `data/` doesn't exist.
+   Then `data-doctor` maps each recipe name in the orders file onto the
+   recipe sheet: exact and whitespace/case matches are remapped, and close typos
+   are remapped when the digits are identical (`Scrambled Egg` → `Scrambled
+   eggs`). Every decision is printed. The result is written to
+   `data/<orders> - fixed.xlsx`, which is gitignored. The script ends by
+   listing the recipe names still blocking the orders import. Those are real
+   gaps and need a decision. Skip this step with `--no-data`. It's also skipped
+   when `data/` doesn't exist.
 
 Unless you pass `--no-follow`, `up.sh` then tails the API log.
 
