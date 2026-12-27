@@ -46,7 +46,7 @@ on:
   workflow_dispatch:
     inputs:
       image_sha:
-        description: 'Image SHA to deploy (must have a published release, e.g. a commit whose Release run succeeded). Empty = this commit. Use for rollback.'
+        description: 'Image SHA to deploy (must have a published Release). Empty = latest successful Release on main. Use to pin or roll back.'
         required: false
         default: ''
 

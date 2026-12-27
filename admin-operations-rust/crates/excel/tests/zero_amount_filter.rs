@@ -1,5 +1,5 @@
 //! Zero-amount placeholder filter — D1 of
-//! `docs/handoff-recipes-importer.md`.
+//! `docs/excel-import.md`.
 //!
 //! The admin workflow pre-populates every active customer × recipe ×
 //! day slot and leaves `Amount` at literal `0` for the ones NOT

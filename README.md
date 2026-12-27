@@ -1,125 +1,150 @@
 # Meals on the Move — Admin Operations
 
-SvelteKit 2 + Svelte 5 admin app. PostgreSQL via `pg`, Better Auth magic-link, Tailwind 4.
+The admin and client portal for Meals on the Move. A SvelteKit app handles
+the UI and sign-in. A Rust API owns the data, the spreadsheet import and the
+exports. Both talk to one Postgres 18 database.
+
+Architecture and decisions: [`docs/architecture.md`](docs/architecture.md).
 
 ---
 
 ## Prerequisites
 
-- Node.js 20+
-- pnpm (`npm i -g pnpm`)
-- Docker Desktop (for the dev database)
-- `psql` CLI (for `db:reset-test` — ships with PostgreSQL client tools)
+- **Nix with flakes enabled.** The devShell supplies Node 26, pnpm, the Rust
+  toolchain, `sqlx-cli`, `psql` and Postgres 18. Nothing else is installed
+  globally, and Docker isn't needed.
+- **direnv (recommended).** `.envrc` contains `use flake`, so run `direnv
+  allow` once and the devShell loads whenever you're in the repo.
+
+Without direnv, prefix commands with `nix develop --command`.
 
 ---
 
-## First-time setup
+## First run
 
 ```sh
-pnpm install
-pnpm exec playwright install chromium   # E2E browser binary
-
-cp .env.example .env                    # fill in secrets (see .env.example)
-pnpm db:reset-test                      # create meals_test + run migrations
+cp .env.example .env        # then fill in the values listed below
+pnpm install                # once
+./scripts/up.sh             # Postgres, migrations, admin seed, Rust API
+pnpm dev                    # in a second terminal; SvelteKit on :5173
 ```
 
-The dev Docker database is managed separately — see [Dev environment](#dev-environment) below.
+Open <http://localhost:5173/login> and sign in with `ADMIN_EMAILS` and
+`ADMIN_INITIAL_PASSWORD`.
 
----
+Values `.env` needs for local development:
 
-## Dev environment
-
-All dev commands assume Docker Desktop is running.
-
-| Command | What it does |
+| Variable | Value |
 |---|---|
-| `./scripts/up.sh` | Start Postgres (`pg-dev`), migrate, seed the admin, start the Rust API |
-| `./scripts/down.sh` | Stop the Rust API and Postgres (data is kept) |
-| `pnpm dev` | Start the Vite dev server (port 5173) |
-| `pg-dev start` / `pg-dev stop` / `pg-dev status` | Manage only the local Postgres 18 |
-| `pg-dev psql` | Open psql on the dev database |
-| `pg-dev reset` | Delete the local database cluster (asks first) |
-| `scripts/rust.sh --seed-admin` | Upsert admin users from `.env` (`ADMIN_EMAILS`); runs via `up.sh` |
+| `BETTER_AUTH_SECRET` | any random string; `openssl rand -hex 32` |
+| `BETTER_AUTH_URL` | `http://localhost:5173` |
+| `INTERNAL_AUTH_SECRET` | at least 32 bytes; the same value is read by both services |
+| `RUST_API_URL` | `http://localhost:8080` |
+| `ADMIN_EMAILS` | the admin's email address |
+| `ADMIN_INITIAL_PASSWORD` | at least 10 characters |
+| `POSTGRES_USER`, `POSTGRES_DB` | used by `pg-dev`; the example file uses `postgres` and `meals_dev` |
 
-Postgres 18 is provided by the flake, not Docker. Data is in `.nix-pg/` (gitignored). `pg-dev` listens on `127.0.0.1:5432`.
-
-To run only the database:
-
-```sh
-pg-dev start
-pnpm dev
-```
+`RESEND_API_KEY` and `EMAIL_FROM` are only needed to send email (magic links,
+new-admin invites). Sign-in works without them.
 
 ---
 
-## Testing
+## What running the stack does
 
-Tests use a separate `meals_test` database so they never touch dev data.
+Three processes run during development:
 
-### One-time test DB setup
-
-```sh
-pnpm db:reset-test   # drop + recreate meals_test, run all migrations
-```
-
-Repeat this any time you add a migration or want a clean slate.
-
-### Running tests
-
-| Command | What it does |
-|---|---|
-| `pnpm test` | Unit + integration tests (328 tests, ~1 s) |
-| `pnpm test:e2e` | Playwright E2E tests (29 tests, ~40 s) — starts its own dev server |
-| `pnpm test:all` | Both suites in sequence |
-
-All three commands load `.env.test` automatically — no env vars needed.
-
-The E2E suite starts a Vite dev server automatically via `playwright.config.ts`. If port 5173 is already in use from a separate `pnpm dev` session, Playwright will reuse it.
-
-### Killing a stuck dev server
-
-The Playwright-managed server is killed when the test run ends normally. If it gets orphaned:
-
-```sh
-pkill -f "vite dev"
-# or find the PID and kill manually:
-lsof -i :5173
-kill <PID>
-```
-
----
-
-## Database operations
-
-| Command | What it does |
-|---|---|
-| `pnpm db:reset-test` | Drop + recreate `meals_test`, apply all migrations |
-| `pnpm migrate` | Apply pending migrations to `meals_test` (reads `.env.test`) |
-| `pg-dev reset` | Delete the local dev database cluster (destructive; asks first) |
-
-To wipe and rebuild the **dev** database:
-
-```sh
-pg-dev reset                    # deletes .nix-pg/data (asks first)
-./scripts/up.sh                 # re-initialises, migrates, seeds admin
-```
-
----
-
-## Scripts reference
-
-| Script | File | Notes |
+| Process | Port | Started by |
 |---|---|---|
-| `up.sh` / `down.sh` | `scripts/up.sh`, `scripts/down.sh` | Start/stop Postgres (`pg-dev`) and the Rust API; the API migrates on startup |
-| `reset-test-db.sh` | `scripts/reset-test-db.sh` | Wipe + rebuild `meals_test` (runs `sqlx migrate run` internally) |
-| `api seed-admin` | `admin-operations-rust/crates/api/src/seed_admin.rs` | Upsert admin users from `ADMIN_EMAILS` |
+| Postgres 18 (`pg-dev`) | 5432, `127.0.0.1` only | `up.sh` |
+| Rust API | 8080 | `up.sh` |
+| SvelteKit (Vite) | 5173 | you, with `pnpm dev` |
+
+`./scripts/up.sh` runs these steps in order:
+
+1. **Load `.env`** and export the Postgres settings `pg-dev` needs.
+2. **Start Postgres.** On the first run, `pg-dev` creates the cluster under
+   `.nix-pg/data`. It then starts Postgres, waits until it accepts
+   connections, and creates the database if it doesn't exist. The cluster
+   uses trust authentication on localhost, so the password isn't checked.
+3. **Run migrations** with `api migrate`. The Rust API owns the schema, and
+   the migrations are embedded in the binary. A fresh database gets every
+   table here, so the later steps can rely on them.
+4. **Seed the admin** with `api seed-admin --reset-password`. This creates
+   the user from `ADMIN_EMAILS` and sets their password to
+   `ADMIN_INITIAL_PASSWORD`. Locally, the password always follows `.env`.
+5. **Start the Rust API** in the background, on port 8080. Its log is
+   `admin-operations-rust/.rust-api.log`. Unless you pass `--no-follow`,
+   `up.sh` then tails that log.
+
+`./scripts/down.sh` stops the Rust API and Postgres. Your data stays in
+`.nix-pg/`. Running `up.sh` again is always safe.
+
+`up.sh` does not start `pnpm dev`. SvelteKit runs in its own terminal, so
+its logs don't mix with the API's.
+
+Other `pg-dev` commands: `status`, `psql`, `stop`, and `reset`. `reset`
+deletes the whole cluster and asks you to type `yes` first. `./scripts/up.sh
+--fresh` does the same and then starts again.
+
+Scripts take `--help`.
 
 ---
 
-## Environment files
+## Signing in
 
-| File | Purpose | Committed? |
-|---|---|---|
-| `.env` | Dev secrets (Docker DB, real Resend key, prod Better Auth URL) | No |
-| `.env.test` | Test DB + placeholder secrets for unit/integration/E2E | Yes |
-| `.env.example` | Template — copy to `.env` and fill in values | Yes |
+Local sign-in fails in a few predictable ways:
+
+- **"Invalid email or password"** — the password in the database doesn't
+  match `.env`. Restart with `./scripts/up.sh`, which re-applies
+  `ADMIN_INITIAL_PASSWORD`.
+- **429, "Too many login attempts"** — the login throttle allows 5 failed
+  attempts per email in 15 minutes. The counter is in memory. Restarting
+  `pnpm dev` clears it.
+- **"at least 10 characters"** — the seed refuses a shorter
+  `ADMIN_INITIAL_PASSWORD`. Choose a longer one.
+- **Signed in, but the admin pages are missing** — the account's role isn't
+  `admin`. Add the user on `/admin/team` as an existing admin, or check the
+  `user` table.
+
+Once signed in, change the password on `/admin/account`. Admins are managed on
+`/admin/team`.
+
+---
+
+## Tests
+
+| Command | What it runs |
+|---|---|
+| `pnpm test` | Vitest unit and integration tests. Loads `.env.test`. |
+| `pnpm test:e2e` | Playwright. Starts its own SvelteKit on :5174 and Rust API on :8081. Run `pnpm exec playwright install chromium` once first. |
+| `pnpm db:reset-test` | Drops and recreates the `meals_test` database, then applies migrations. Needs `psql`, which the devShell provides. |
+| `cargo test --workspace` | Rust tests, from `admin-operations-rust/`. Each test gets a fresh database, so `DATABASE_URL` must point at a running Postgres (`pg-dev start` is enough). |
+
+If you stop a test run partway, a Vite server can stay on :5173. Stop it
+with `pkill -f "vite dev"`.
+
+---
+
+## Repository map
+
+| Path | What's there |
+|---|---|
+| `src/routes/` | SvelteKit pages and form actions. `admin/` and `client/` are the two areas. |
+| `src/lib/server/` | Auth, the HTTP client to Rust, and the dispatch wrappers (`queries/_rust-dispatch.ts`). |
+| `admin-operations-rust/crates/` | `api` (HTTP), `db` (queries), `domain`, `excel`, `pdf`. |
+| `admin-operations-rust/migrations/` | The schema. One directory, applied by the Rust API. |
+| `scripts/` | `up.sh`, `down.sh`, `rust.sh`, and database helpers. |
+| `flake.nix` | The devShell, Nix builds of the images, and `pg-dev`. |
+| `.github/workflows/` | CI, release and deploy. |
+
+## Documentation
+
+- [`docs/architecture.md`](docs/architecture.md) — system design, ownership,
+  request path, decision log.
+- [`docs/auth.md`](docs/auth.md) — end-user sign-in, roles, admin management.
+- [`docs/internal-auth.md`](docs/internal-auth.md) — the signed protocol between
+  SvelteKit and Rust.
+- [`docs/excel-import.md`](docs/excel-import.md) — the spreadsheet import
+  pipeline and its error rules.
+- [`docs/todo/`](docs/todo/) — open cleanup items.
+- [`AGENTS.md`](AGENTS.md) — short orientation for AI coding sessions.

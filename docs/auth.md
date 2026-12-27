@@ -1,108 +1,86 @@
 # End-user auth
 
-Everything about how end users log in. For service-to-service auth see
-`docs/internal-auth.md`.
+How people sign in, what their role means, and how admins are managed.
+Service-to-service auth is in `docs/internal-auth.md`.
 
-## Two paths, one dormant
+Better Auth runs in SvelteKit (`src/lib/server/auth.ts`). Its tables live in
+Postgres: `user`, `session`, `account`, `verification`. The Rust API never
+handles passwords or sessions. It trusts the identity SvelteKit forwards.
 
-- **Email+password** is the live customer-facing path.
-  `emailAndPassword.enabled: true` at `src/lib/server/auth.ts:41`.
-- **Magic-link** stays in the plugin array (`src/lib/server/auth.ts:76`)
-  but the UI toggle only renders behind `import.meta.env.DEV` at
-  `src/routes/login/+page.svelte:13` and the dev-only mode button at
-  `src/routes/login/+page.svelte:325`. Production builds tree-shake it
-  out. Rationale: `mealsonthemove.ca` is not yet a verified Resend
-  sender, so delivery is unreliable.
+## Sign-in methods
 
-## Password rules
+- **Email and password** is the live path. Password policy: at least 10
+  characters, auto sign-in after sign-up.
+- **Magic link** is configured in the Better Auth plugin list. The login
+  page only shows the magic-link option in development builds. Production
+  stays on passwords until the sending domain is verified with Resend.
+- **Throttle:** a `before` hook in `auth.ts` allows 5 failed password attempts
+  per email in 15 minutes. Magic links are limited to 3 per email in 15
+  minutes. Both counters are in memory, so a restart clears them.
 
-- `minPasswordLength: 10` — `src/lib/server/auth.ts:44`.
-- `autoSignIn: true` on signup — `src/lib/server/auth.ts:45`.
-- Per-email throttle: 5 failures / 15 min, enforced in a Better Auth
-  `before` hook at `src/lib/server/auth.ts:63`. Backed by the in-memory
-  sliding window in `src/lib/server/rate-limit.ts:16`.
-- Rate limiter is in-memory → a redeploy resets the window. Accepted
-  tradeoff for a single-instance Railway deploy.
+## Passwords
 
-## Where the hash lives
+- Better Auth hashes passwords with scrypt. The hash sits in the
+  `account` row where `providerId = 'credential'`.
+- No cleartext is stored anywhere. The generated password for new client
+  users is shown once in the action result, then discarded.
+- Admin tools that set passwords go through Better Auth's hasher, not a
+  custom one. `api seed-admin` writes the same format from Rust, and tests
+  cover that.
 
-Better Auth `account` table, `provider_id='credential'`, `password`
-column. The column is provisioned by migration 001; `008_password_auth.sql`
-is an idempotent sanity re-declaration so a future operator grepping
-"password" in `admin-operations-rust/migrations/` finds something.
+## Roles
 
-Hashing is Better Auth's own `ctx.password.hash` — used at
-`src/routes/admin/companies/[id]/+page.server.ts:200` on create and
-`:275` on reset. **No cleartext is stored anywhere.** The generated
-password is returned to the admin UI exactly once in the action
-response (`:237`) and discarded on refresh.
+`user.role` is `admin` or a regular user. Regular users are the clients.
+This value is the only source of access. `ADMIN_EMAILS` only affects email
+wording.
 
-## Admin bootstrap
+- The login page reads the role from `getSession()` and routes admins to
+  `/admin/dashboard` and everyone else to `/client`.
+- `src/routes/admin/+layout.server.ts` rejects non-admins.
+- Rust checks `AuthCtx.role` on admin-only endpoints.
 
-Two ways to get an admin:
+## Admin management
 
-- **Bootstrap (empty database only):** `api seed-admin`
-  (`admin-operations-rust/crates/api/src/seed_admin.rs`) creates the users in
-  `ADMIN_EMAILS` and, if set, a credential account from
-  `ADMIN_INITIAL_PASSWORD`. It is idempotent and never changes an existing
-  password unless run with `--reset-password` (dev only, via `up.sh`).
-  It is NOT run on container start.
-- **In the app (`/admin/team`):** an existing admin adds an email. The row
-  gets `role = admin`, and Better Auth emails a sign-in link. Admins can
-  also be removed there. You can't remove yourself, and the last admin can't
-  be removed. The API is `/api/admins` (`crates/api/src/admins.rs`).
+Three ways, one role change each:
+
+- **Bootstrap** — `api seed-admin` creates the users in `ADMIN_EMAILS` on an
+  empty or new database. It does not run at container start. An existing
+  password is never changed unless `--reset-password` is passed, and only
+  `scripts/up.sh` passes it, for local development.
+- **Team page** — `/admin/team`, backed by `/api/admins`. An existing admin
+  adds an email, which sets the role. Better Auth then emails a sign-in link.
+  If the email fails, the grant stays and the page says so.
+  - You can't remove yourself.
+  - You can't remove the last admin.
+- **Change password** — `/admin/account`. Better Auth verifies the current
+  password and applies the policy, and then other sessions are revoked.
+
+Adding a client user follows a separate path, below.
 
 ## Client onboarding
 
-Operator flow for a new customer:
+1. An admin creates the company at `/admin/companies/new`.
+2. On the company page, an admin uses **Create user with password**. The
+   server generates a password, creates the user with Better Auth's internal
+   adapter, and assigns `company_id` through the Rust endpoint
+   `/api/users/:id/assign-company`.
+3. The admin copies the password out of the page and passes it on by hand.
+   Refreshing the page loses it.
 
-1. `/admin/companies/new` — create the company record.
-2. `/admin/companies/[id]` — on the company page, use **Create user
-   with password**. Handler at
-   `src/routes/admin/companies/[id]/+page.server.ts:190` generates a
-   random password via `src/lib/utils/generate-password.ts`, creates the
-   user through Better Auth's `internalAdapter.createUser` +
-   `linkAccount`, then stamps `company_id` atomically through the Rust
-   `/api/users/:id/assign-company` endpoint
-   (`+page.server.ts:225`).
-3. The admin copies the one-time generated password off the page and
-   shares it out of band. On refresh the password is gone — it only
-   exists in the action-return value.
-
-Resetting an existing user's password uses the same flow via the
-`resetUserPassword` action at
-`src/routes/admin/companies/[id]/+page.server.ts:244`. Lookups are
-company-scoped (Rust returns 404 for cross-company ids) so an admin
-viewing `/companies/X` cannot probe ids owned by `/companies/Y`.
-
-## Role dispatch
-
-`admin` plugin stores `role` on the user record. The `signIn.email`
-response from Better Auth omits plugin-added fields, so the login page
-re-fetches via `getSession()` and dispatches:
-
-- `role === 'admin'` → `/admin/dashboard`
-- otherwise → `/client`
-
-See `routeByRole` at `src/routes/login/+page.svelte:17`.
+Resetting a client's password goes through the same company page. The lookup
+is scoped to that company, so an admin viewing one company can't reach users
+of another.
 
 ## Sessions
 
-Better Auth stores sessions in the Postgres `session` table (migrations
-001 + 003). Default TTLs — not overridden. SvelteKit reads them on
-every request:
+Better Auth stores sessions in the `session` table with its default
+lifetime. The hook `src/hooks.server.ts` resolves the session on every
+request and writes `locals.user` and `locals.session`. Every `+page.server.ts`
+passes `locals.user` to `callerFromLocals()`, which builds the identity sent
+to Rust.
 
-- Hook `handleBetterAuth` at `src/hooks.server.ts:8` resolves the
-  session, writes `event.locals.user` and `event.locals.session`.
-- `App.Locals` typing at `src/app.d.ts:21`.
-- Every `+page.server.ts` reads `locals.user` and passes it to
-  `callerFromLocals(locals)` before calling the Rust API.
+## Where the Rust side gets identity
 
-## How the Rust side knows who you are
-
-It doesn't do its own user auth. SvelteKit's `callerFromLocals`
-(`src/lib/server/api-client.ts:50`) packages `userId` + `role` +
-`companyId` from `locals.user`; `internalFetch`
-(`src/lib/server/api-client.ts:72`) HMAC-signs the request. Full
-protocol in `docs/internal-auth.md`. Verifier:
-`admin-operations-rust/crates/api/src/auth.rs:180`.
+From the signed headers. `internalFetch` in `src/lib/server/api-client.ts`
+signs `userId | role | companyId | timestamp | nonce`, and the Rust
+middleware verifies it. Details in `docs/internal-auth.md`.

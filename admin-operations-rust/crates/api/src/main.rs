@@ -70,7 +70,7 @@ async fn init() -> anyhow::Result<(Config, sqlx::PgPool)> {
     let cfg = Config::from_env()?;
     tracing::info!(port = cfg.port, "starting admin-operations-rust");
     // Diagnostic for the HMAC-mismatch failure class documented in
-    // `docs/ops.md` — NOT the secret itself, just its length. A length
+    // `docs/architecture.md` §6 — NOT the secret itself, just its length. A length
     // mismatch between the two services is the single most common
     // cause of 401s on `/api/*`.
     tracing::info!(

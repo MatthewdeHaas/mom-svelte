@@ -25,7 +25,7 @@
 //! pre-fills applied (so the admin can override any judgment call,
 //! e.g. Oats → Gluten which is cross-contamination-driven rather than
 //! strictly correct). See D4 + D5 of
-//! `docs/handoff-recipes-importer.md` for the decisions here.
+//! `docs/excel-import.md` for the decisions here.
 //!
 //! The allergen whitelist is INTENTIONALLY narrow — allergens are
 //! legal/safety data, and a fuzzy classifier that gets it wrong is
@@ -442,7 +442,7 @@ struct AllergenEntry {
 /// before upload.
 ///
 /// Entries sourced from the D5 spec in
-/// `docs/handoff-recipes-importer.md`. Add new entries by editing this
+/// `docs/excel-import.md`. Add new entries by editing this
 /// list, not by training a classifier.
 const ALLERGEN_WHITELIST: &[AllergenEntry] = &[
     AllergenEntry {

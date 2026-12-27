@@ -1,39 +1,50 @@
 # AGENTS.md — admin-operations-svelte
 
-## Project Overview
-Meals on the Move operations & client portal. Two-service architecture:
-1. **SvelteKit (`src/`)**: UI, Better Auth session management, and BFF proxy.
-2. **Rust API (`admin-operations-rust/`)**: Axum HTTP service owning all domain logic, PostgreSQL (`sqlx`) queries, Excel/PDF generation, and production DB migrations.
+Orientation for AI coding sessions. The reasoning lives in `docs/`, and
+`docs/architecture.md` is the starting point. Don't duplicate its content here.
 
-**Important**: SvelteKit does **not** run domain SQL queries anymore. All domain reads/writes go through `src/lib/server/queries/_rust-dispatch.ts` → `src/lib/server/api-client.ts` → Rust `/api/*` over HMAC-signed internal HTTP.
+## Shape
 
-## Environment & Tooling (macOS + Nix)
-- No Homebrew or global toolchains. Enter the dev shell via `direnv` / `nix develop` (`flake.nix`).
-- Local dev loop: `scripts/up.sh` / `scripts/down.sh`. Postgres 18 is run by `pg-dev` from `flake.nix` (state in `.nix-pg/`). The Rust API and SvelteKit run host-side via Nix. There is no Docker for local dev.
-- DB migrations live in `admin-operations-rust/migrations/` and are embedded at compile time by Rust (`sqlx::migrate!`).
+- **SvelteKit** (`src/`) renders the UI, owns the Better Auth session, and
+  forwards domain calls to Rust. It holds no domain logic.
+- **Rust API** (`admin-operations-rust/`) owns every query, write, import and
+  export, plus the schema in `migrations/`.
+- One Postgres 18. Locally it runs from `flake.nix` as `pg-dev`. There is no
+  Docker for local development.
 
-## Key Paths
-- **SvelteKit hooks & auth**: `src/hooks.server.ts`, `src/lib/server/auth.ts` (Better Auth + `pg` pool in `src/lib/server/db/index.ts`)
-- **SvelteKit → Rust bridge**:
-  - `src/lib/server/api-client.ts` (`callerFromLocals`, `internalFetch`, HMAC signer)
-  - `src/lib/server/queries/_rust-dispatch.ts` (domain wrappers called by `+page.server.ts` / `+server.ts`)
-- **Rust workspace (`admin-operations-rust/crates/`)**:
-  - `api/src/lib.rs` (Axum router, `TraceLayer`, `PropagateRequestIdLayer`, HMAC middleware)
-  - `api/src/auth.rs` (HMAC verification, 60s timestamp window, `DashMap` nonce replay cache, `InternalAuth` extractor)
-  - `api/src/error.rs` (`ApiError` → `{ "error": code, "message": string }`)
-  - `api/src/*.rs` (HTTP handlers)
-  - `db/src/queries/*.rs` (`sqlx` queries)
-  - `domain/src/lib.rs` (`Role`, `DomainError`)
-  - `excel/` & `pdf/` (`.xlsx` import/export, packing-slip PDF)
+## Working here
 
-## Invariants & Gotchas
-- **HMAC contract**: `src/lib/server/api-client.ts` and `admin-operations-rust/crates/api/src/auth.rs` must stay in sync. Any mismatch returns `401`.
-- **Error propagation**: Rust `ApiError` hides `sqlx::Error` / `anyhow::Error` behind `500 { "error": "internal", "message": "internal error" }` (details logged via `tracing`). SvelteKit `internalFetch` throws `InternalApiError(status, code, message)`.
-- **No SQL fallback**: `_rust-dispatch.ts` forwards every call to Rust; there is no local SQL path.
-- **Migrations**: embedded at compile time from `admin-operations-rust/migrations/`. Adding a migration requires recompiling the `db` crate (`cargo` detects changes via `sqlx::migrate!`).
-- **Request correlation**: `X-Request-Id` is minted in `src/hooks.server.ts`, forwarded by `api-client.ts` (not HMAC-signed), and propagated by `tower_http` in Rust.
+- The devShell (`nix develop`, or direnv with `use flake`) provides every tool.
+  Don't install anything globally.
+- Start the stack with `./scripts/up.sh`, then `pnpm dev`. See `README.md`.
+- Migrations live in `admin-operations-rust/migrations/`. Add a new file
+  instead of editing an applied one. An edit changes the checksum and breaks
+  startup.
+- `pnpm-lock.yaml` changes mean the pnpm store hash in `flake.nix`
+  (`webDeps`) must be updated. Nix prints the new value on mismatch.
 
-## Verification Commands
-- SvelteKit typecheck: `pnpm check`
-- Rust check/test: `cargo check --workspace` / `cargo test --workspace` (inside `admin-operations-rust/`)
-- E2E: Playwright (`pnpm test:e2e`)
+## Invariants
+
+- **HMAC contract:** `src/lib/server/api-client.ts` and
+  `admin-operations-rust/crates/api/src/auth.rs` change together, or every
+  request returns 401. Spec: `docs/internal-auth.md`.
+- **Admin role:** `user.role` is the only source of access. `ADMIN_EMAILS` is
+  wording only.
+- **Errors:** Rust masks `sqlx` and `anyhow` errors as `500 internal`. Detail
+  goes to `tracing`, keyed by request id. SvelteKit throws
+  `InternalApiError(status, code, message)`.
+- **No SQL fallback:** `_rust-dispatch.ts` forwards every domain call. Don't
+  add local SQL to SvelteKit. Auth tables are the exception.
+- **Passwords:** Better Auth hashes. `api seed-admin` writes the same format,
+  and its tests cover it. Don't add another hasher.
+- **Release and deploy:** CI on PRs, Release on `main` (docs skipped), Deploy
+  after a successful Release. Deploy pins `:<sha>`. CI check names are
+  referenced by branch rules, so don't rename them.
+
+## Checks
+
+- SvelteKit: `pnpm check`, `pnpm test`, `pnpm test:e2e`
+- Rust (from `admin-operations-rust/`): `cargo fmt --all --check`,
+  `cargo clippy --workspace --all-targets -- -D warnings`,
+  `cargo test --workspace` (needs a running Postgres via `DATABASE_URL`)
+- Nix: `nix flake check --no-build`
