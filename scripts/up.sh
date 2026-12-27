@@ -32,11 +32,8 @@
 #
 # Flags:
 #   --fresh       Nuke the postgres volume before starting (destroys
-#                 all local data). Does NOT imply --seed; a fresh db
-#                 gets migrations + the admin upsert only.
-#   --seed        Run seed:dev after admin seed (destructive wipe +
-#                 reseed of app data; prompts before running). Can
-#                 combine with --fresh.
+#                 all local data). A fresh db gets migrations + the
+#                 admin upsert.
 #   --no-follow   Don't tail the Rust API log; return the terminal
 #                 after the API binds :8080.
 #   -h | --help   Show this help.
@@ -44,19 +41,16 @@
 # Examples:
 #   ./scripts/up.sh                 # idempotent bring-up, tail Rust log
 #   ./scripts/up.sh --fresh         # wipe db, migrate, seed admin
-#   ./scripts/up.sh --fresh --seed  # wipe db, migrate, seed admin + dev
 #   ./scripts/up.sh --no-follow     # bring up, return terminal
 
 set -euo pipefail
 
 FRESH=false
-SEED=false
 FOLLOW=true
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --fresh)     FRESH=true;  shift ;;
-    --seed)      SEED=true;   shift ;;
     --no-follow) FOLLOW=false; shift ;;
     -h|--help)
       sed -n '2,50p' "$0" | sed 's/^# \{0,1\}//'
@@ -64,7 +58,7 @@ while [[ $# -gt 0 ]]; do
       ;;
     *)
       echo "Unknown flag: $1" >&2
-      echo "Usage: $0 [--fresh] [--seed] [--no-follow]" >&2
+      echo "Usage: $0 [--fresh] [--no-follow]" >&2
       exit 1
       ;;
   esac
@@ -101,15 +95,6 @@ if [ "$FRESH" = true ]; then
   docker compose down -v
 fi
 
-if [ "$SEED" = true ]; then
-  echo "⚠️  --seed will wipe + reseed app data (seed:dev is destructive)."
-  read -r -p "    Continue? [y/N] " reply
-  case "$reply" in
-    y|Y|yes|YES) ;;
-    *) echo "Aborted."; exit 1 ;;
-  esac
-fi
-
 # ── Postgres (compose) ──────────────────────────────────────────────
 echo "Starting Postgres..."
 docker compose up -d db
@@ -128,11 +113,6 @@ echo "Seeding admin (Rust: api seed-admin --reset-password)..."
 # Dev-only: --reset-password re-applies ADMIN_INITIAL_PASSWORD on every start,
 # as the old Node seed did. Production runs must not pass it.
 "$REPO_ROOT/scripts/rust.sh" --seed-admin --reset-password
-
-if [ "$SEED" = true ]; then
-  echo "Seeding dev data..."
-  pnpm run seed:dev
-fi
 
 # ── Rust API (host-side, backgrounded) ──────────────────────────────
 echo "Starting Rust API via nix develop (first run compiles — can take a few min)..."

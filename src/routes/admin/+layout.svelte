@@ -22,6 +22,7 @@
     BarChart3,
     DollarSign,
     HelpCircle,
+    Users,
     Menu,
     LogOut,
     ChevronRight,
@@ -73,6 +74,7 @@
     {
       title: 'Reference',
       items: [
+        { label: 'Team',        href: '/admin/team',        icon: Users },
         { label: 'Help',        href: '/admin/help',        icon: HelpCircle },
       ],
     },

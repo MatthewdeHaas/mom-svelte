@@ -39,13 +39,18 @@ response (`:237`) and discarded on refresh.
 
 ## Admin bootstrap
 
-`api seed-admin` (Rust, `admin-operations-rust/crates/api/src/seed_admin.rs`)
-creates the admins from `ADMIN_EMAILS` and, if set, `ADMIN_INITIAL_PASSWORD`
-as a credential account. Idempotent. It hashes passwords in Better Auth's
-format, so logins verify in Node. It is NOT run on container start. Migrations run on the Rust service's startup via
-`sqlx::migrate!`. Rotate the
-password from the admin UI after first login; the env var can then be
-unset.
+Two ways to get an admin:
+
+- **Bootstrap (empty database only):** `api seed-admin`
+  (`admin-operations-rust/crates/api/src/seed_admin.rs`) creates the users in
+  `ADMIN_EMAILS` and, if set, a credential account from
+  `ADMIN_INITIAL_PASSWORD`. It is idempotent and never changes an existing
+  password unless run with `--reset-password` (dev only, via `up.sh`).
+  It is NOT run on container start.
+- **In the app (`/admin/team`):** an existing admin adds an email. The row
+  gets `role = admin`, and Better Auth emails a sign-in link. Admins can
+  also be removed there. You can't remove yourself, and the last admin can't
+  be removed. The API is `/api/admins` (`crates/api/src/admins.rs`).
 
 ## Client onboarding
 

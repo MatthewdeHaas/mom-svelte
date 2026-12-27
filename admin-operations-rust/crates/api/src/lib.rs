@@ -10,6 +10,7 @@
 //! call [`router`] to get a `tower`-compatible service they can bind
 //! to an ephemeral `TcpListener`.
 
+pub mod admins;
 pub mod allergens;
 pub mod auth;
 pub mod companies;
@@ -33,7 +34,7 @@ pub mod users;
 
 use axum::{
     middleware,
-    routing::{get, post, put},
+    routing::{delete, get, post, put},
     Router,
 };
 use tower_http::{
@@ -55,6 +56,9 @@ pub fn router(state: AppState) -> Router {
         // Separate preview/commit split mirrors `/import/*` (orders).
         .route("/recipe-imports/preview", post(recipe_imports::preview))
         .route("/recipe-imports/commit", post(recipe_imports::commit))
+        // Admin management — admin-only; see admins.rs for the guards.
+        .route("/admins", get(admins::list).post(admins::grant))
+        .route("/admins/:id", delete(admins::revoke))
         // Orders surface — mirrors `src/lib/server/queries/orders.ts`.
         // Order matters: `/batch/status` must be registered before
         // `/:id` or axum tries to parse "batch" as a UUID.
