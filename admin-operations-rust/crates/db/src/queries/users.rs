@@ -148,3 +148,73 @@ pub async fn assign_company(
     .fetch_optional(pool)
     .await
 }
+
+// ---------------------------------------------------------------
+// Admin management (`/api/admins`). Role is the only thing these
+// touch; Better Auth owns sessions, accounts and the magic-link flow.
+// Runtime queries (not `query!`), so nothing is added to `.sqlx/`.
+// ---------------------------------------------------------------
+
+/// One admin user as shown on the team page.
+#[derive(Debug, Clone, Serialize, FromRow)]
+pub struct AdminRow {
+    pub id: String,
+    pub email: String,
+    pub name: String,
+    #[serde(rename = "createdAt")]
+    #[sqlx(rename = "createdAt")]
+    pub created_at: chrono::DateTime<chrono::Utc>,
+}
+
+/// All users whose role is `admin`, oldest first.
+pub async fn list_admins(pool: &PgPool) -> Result<Vec<AdminRow>, sqlx::Error> {
+    sqlx::query_as::<_, AdminRow>(
+        r#"SELECT id, email, name, "createdAt" FROM "user"
+           WHERE role = 'admin' ORDER BY "createdAt", email"#,
+    )
+    .fetch_all(pool)
+    .await
+}
+
+/// Make `email` an admin, creating the user row if it does not exist.
+/// Returns the row and whether it was newly created. A new row has no
+/// credential account; the caller sends a magic link to sign in.
+pub async fn grant_admin(pool: &PgPool, email: &str) -> Result<(AdminRow, bool), sqlx::Error> {
+    #[derive(FromRow)]
+    struct Granted {
+        #[sqlx(flatten)]
+        row: AdminRow,
+        inserted: bool,
+    }
+    let g = sqlx::query_as::<_, Granted>(
+        r#"INSERT INTO "user" (id, name, email, "emailVerified", role, "createdAt", "updatedAt")
+           VALUES ($1, $2, $3, false, 'admin', now(), now())
+           ON CONFLICT (email) DO UPDATE SET role = 'admin', "updatedAt" = now()
+           RETURNING id, email, name, "createdAt", (xmax = 0) AS inserted"#,
+    )
+    .bind(Uuid::new_v4().to_string())
+    .bind(email.split('@').next().unwrap_or("Admin"))
+    .bind(email)
+    .fetch_one(pool)
+    .await?;
+    Ok((g.row, g.inserted))
+}
+
+/// Number of admin users. Used to refuse removing the last one.
+pub async fn count_admins(pool: &PgPool) -> Result<i64, sqlx::Error> {
+    sqlx::query_scalar(r#"SELECT count(*) FROM "user" WHERE role = 'admin'"#)
+        .fetch_one(pool)
+        .await
+}
+
+/// Demote an admin to a regular user. `false` if no admin has that id.
+pub async fn revoke_admin(pool: &PgPool, user_id: &str) -> Result<bool, sqlx::Error> {
+    let res = sqlx::query(
+        r#"UPDATE "user" SET role = 'user', "updatedAt" = now()
+           WHERE id = $1 AND role = 'admin'"#,
+    )
+    .bind(user_id)
+    .execute(pool)
+    .await?;
+    Ok(res.rows_affected() == 1)
+}

@@ -30,13 +30,13 @@ pidfile is present.
 
 ```sh
 ./scripts/up.sh --fresh         # wipe db, migrate, seed admin
-./scripts/up.sh --fresh --seed  # wipe db, migrate, seed admin + dev data
 ```
 
 `--fresh` nukes the `postgres_data` compose volume before starting.
-Does **not** imply `--seed` — a fresh db just has migrations + the
-admin upsert run against it. Add `--seed` explicitly if you want
-`seed:dev`'s wipe-and-reseed on top (prompts before running).
+A fresh db gets migrations and the admin upsert. There is no dev-data
+seed: the old Node seeds were removed.
+
+Production admins are managed in the app at `/admin/team`.
 
 ## Admin login
 
@@ -100,7 +100,6 @@ pending migrations as a side effect.
 | ------------- | ------------------------------------------------------------ |
 | _(none)_      | Idempotent bring-up; tails Rust API log at the end.          |
 | `--fresh`     | `docker compose down -v` first (destroys db volume).         |
-| `--seed`      | Runs `pnpm run seed:dev` after admin seed (destructive).     |
 | `--no-follow` | Skip tailing the Rust log; return the terminal.              |
 | `-h`/`--help` | Print flag reference.                                        |
 
