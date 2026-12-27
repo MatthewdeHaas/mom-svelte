@@ -151,13 +151,6 @@ jobs:
         with:
           skip-pattern: ${{ env.SKIP_FOR_RUST }}
 
-      - name: Reclaim runner disk space        
-        if: steps.gate.outputs.run == 'true'
-        run: |
-            df -h /
-            sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache
-            df -h /
-
       - name: Install Nix
         if: steps.gate.outputs.run == 'true'
         uses: DeterminateSystems/nix-installer-action@main
@@ -238,13 +231,6 @@ jobs:
         uses: ./.github/actions/path-gate
         with:
           skip-pattern: ${{ env.SKIP_UNIVERSAL }}
-
-      - name: Reclaim runner disk space        
-        if: steps.gate.outputs.run == 'true'
-        run: |
-            df -h /
-            sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache
-            df -h /
 
       - name: Install Nix
         if: steps.gate.outputs.run == 'true'

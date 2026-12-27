@@ -133,7 +133,7 @@
         );
         # ---- SvelteKit web app --------------------------------------------
         # Offline pnpm install from the lockfile (fixed-output fetch, hash
-        # pinned). Build-time SSR placeholders only, same as Dockerfile.prod;
+        # pinned). Build-time SSR placeholders only;
         # real values come from the runtime environment.
         webSrc = lib.cleanSourceWith {
           src = ./.;
