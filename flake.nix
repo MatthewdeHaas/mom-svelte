@@ -131,12 +131,73 @@
           in
           { inherit api-static api-image; }
         );
+        # ---- SvelteKit web app --------------------------------------------
+        # Offline pnpm install from the lockfile (fixed-output fetch, hash
+        # pinned). Build-time SSR placeholders only, same as Dockerfile.prod;
+        # real values come from the runtime environment.
+        webSrc = lib.cleanSourceWith {
+          src = ./.;
+          filter = p: type:
+            let base = baseNameOf p; in
+            !(builtins.elem base [ "node_modules" "build" "result" ".svelte-kit" "target" ".git" ".direnv" "playwright-report" "test-results" "admin-operations-rust" ])
+            && lib.cleanSourceFilter p type;
+        };
+
+        webDeps = pkgs.fetchPnpmDeps {
+          pname = "mom-svelte";
+          version = "0.0.1";
+          src = webSrc;
+          pnpm = pkgs.pnpm_10;
+          fetcherVersion = 5;
+          hash = "sha256-9HPhOtcW0LoxaqvgEI47IIGLnJviMKU22S/jKaLeZeE=";
+        };
+
+        web = pkgs.stdenv.mkDerivation {
+          pname = "mom-svelte";
+          version = "0.0.1";
+          src = webSrc;
+          pnpmDeps = webDeps;
+          nativeBuildInputs = [ pkgs.nodejs_26 pkgs.pnpm_10 pkgs.pnpmConfigHook ];
+          BETTER_AUTH_SECRET = "build-time-placeholder";
+          BETTER_AUTH_URL = "http://localhost:3000";
+          buildPhase = ''
+            runHook preBuild
+            pnpm run build
+            runHook postBuild
+          '';
+          installPhase = ''
+            runHook preInstall
+            pnpm prune --prod --ignore-scripts
+            mkdir -p $out
+            cp -r build package.json node_modules $out/
+            runHook postInstall
+          '';
+        };
+
+        # Layered OCI image. Node 26 + cacert + the built app under /app.
+        # No pnpm, Corepack, or scripts/ in the runtime. Seeding is a one-off.
+        webApp = pkgs.runCommand "mom-svelte-app" { } ''
+          mkdir -p $out/app
+          cp -r ${web}/. $out/app/
+        '';
+        webImage = pkgs.dockerTools.buildLayeredImage {
+          name = "mom-svelte";
+          tag = "nix";
+          contents = [ pkgs.nodejs_26 pkgs.cacert webApp ];
+          config = {
+            WorkingDir = "/app";
+            Cmd = [ "/bin/node" "build" ];
+            ExposedPorts = { "3000/tcp" = { }; };
+            Env = [ "NODE_ENV=production" "PORT=3000" ];
+            User = "1000:1000";
+          };
+        };
       in
       {
         packages = {
-          inherit api;
+          inherit api web;
           default = api;
-        } // staticPackages;
+        } // staticPackages // lib.optionalAttrs isX86Linux { web-image = webImage; };
 
         apps.api = flake-utils.lib.mkApp {
           drv = api;
@@ -145,6 +206,7 @@
         devShells.default = pkgs.mkShell {
           packages = [ rustToolchain ] ++ (with pkgs; [
             nodejs_26
+            pnpm_10
             pkg-config
             openssl
             sqlx-cli
