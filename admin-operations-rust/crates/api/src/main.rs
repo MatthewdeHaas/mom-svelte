@@ -10,7 +10,7 @@ use std::{net::SocketAddr, sync::Arc, time::Duration};
 use anyhow::Context;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt, EnvFilter};
 
-use api::{router, AppState};
+use api::{router, seed_admin, AppState};
 
 /// Entry point. Dispatches on the first positional argument:
 ///
@@ -26,13 +26,39 @@ async fn main() -> anyhow::Result<()> {
     match std::env::args().nth(1).as_deref() {
         None => serve().await,
         Some("migrate") => migrate_only().await,
+        Some("seed-admin") => seed_admin_cmd().await,
         Some(other) => {
             eprintln!(
-                "unknown subcommand: {other}\nusage: api               # serve\n       api migrate       # run migrations and exit",
+                "unknown subcommand: {other}\nusage: api                       # serve\n       api migrate               # run migrations and exit\n       api seed-admin [--reset-password]",
             );
             std::process::exit(2);
         }
     }
+}
+
+/// `api seed-admin` — create the admin user(s) from `ADMIN_EMAILS` and,
+/// if `ADMIN_INITIAL_PASSWORD` is set, a credential account. Idempotent.
+/// Does not run migrations: run `api migrate` first on a fresh database.
+async fn seed_admin_cmd() -> anyhow::Result<()> {
+    let (_, pool) = init().await?;
+    let emails = seed_admin::emails_from_env(
+        std::env::var("ADMIN_EMAILS")
+            .or_else(|_| std::env::var("ADMIN_EMAIL"))
+            .ok()
+            .as_deref(),
+    );
+    let password = std::env::var("ADMIN_INITIAL_PASSWORD")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+    let opts = seed_admin::SeedOptions {
+        emails,
+        password,
+        reset_password: std::env::args().any(|a| a == "--reset-password"),
+    };
+    seed_admin::run(&pool, &opts).await?;
+    tracing::info!("seed-admin complete");
+    Ok(())
 }
 
 /// Load config + open the pool. Shared by `serve` and `migrate_only`

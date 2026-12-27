@@ -5,13 +5,11 @@ import { env } from '$env/dynamic/private';
 // doesn't support variable interpolation in .env files; Docker does).
 //
 // POSTGRES_PORT is honored and defaults to 5432. The port MUST NOT be
-// hardcoded: Railway's TCP proxy (used by `scripts/seed-admin-interactive.sh`
-// to reach prod Postgres from a laptop) listens on a random high port, and
+// hardcoded: Railway's TCP proxy listens on a random high port, and
 // anything that hardcodes :5432 silently times out against it.
 //
 // If the discrete vars aren't set but DATABASE_URL is, fall through to that —
-// matches the convention used by `scripts/seed-admin.ts`'s own pool and keeps
-// one-off tools (migrations, seeds) working with a single env var.
+// keeps one-off tools (dev seeds) working with a single env var.
 //
 // Env is sourced via `$env/dynamic/private` (SvelteKit's loader) rather than
 // `process.env` directly, so `pnpm dev` picks up `.env` natively — no

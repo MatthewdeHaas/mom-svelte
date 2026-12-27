@@ -89,9 +89,10 @@ startup against the shared Postgres
 
 The SvelteKit container no longer runs the TS migrator. Its `CMD` only
 starts the Node server (`CMD ["node", "build"]`). Admin
-seeding is NOT run at container start; it's an explicit one-off, e.g.
-`pnpm seed:admin` from a dev shell with `DATABASE_URL` pointing at the
-target DB. The TS migrator and its `migrations` (sha256) ledger
+seeding is NOT run at container start. Local dev runs
+`api seed-admin` through `scripts/up.sh`. Prod has no seed procedure yet:
+the existing admin is already in the database, and the way to add one later
+is an open decision (see `.pi/notes/architecture-walkthrough.md`). The TS migrator and its `migrations` (sha256) ledger
 remain live for dev/CI, where tests still rely on it.
 
 All migrations are idempotent (`CREATE TABLE IF NOT EXISTS`,

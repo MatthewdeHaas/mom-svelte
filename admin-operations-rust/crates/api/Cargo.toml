@@ -31,6 +31,11 @@ tower-http.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 
+# Admin seed (Better Auth-compatible password hash)
+scrypt = "0.11"
+rand.workspace = true
+unicode-normalization = "0.1"
+
 # Types
 uuid.workspace = true
 chrono.workspace = true

@@ -17,16 +17,23 @@
 #                  Used by up.sh. Default is foreground.
 #   --migrate      Run `api migrate` (migrations only) and exit. Used by
 #                  up.sh BEFORE seeding: a fresh DB has no tables yet.
+#   --seed-admin   Run `api seed-admin` and exit. Reads ADMIN_EMAILS and
+#                  ADMIN_INITIAL_PASSWORD from the environment.
+#   --reset-password  With --seed-admin: change an existing password.
 #   -h | --help    Print this header.
 
 set -euo pipefail
 
 BACKGROUND=false
 MIGRATE=false
+SEED_ADMIN=false
+RESET_PASSWORD=false
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --background) BACKGROUND=true; shift ;;
     --migrate)    MIGRATE=true; shift ;;
+    --seed-admin) SEED_ADMIN=true; shift ;;
+    --reset-password) RESET_PASSWORD=true; shift ;;
     -h|--help)
       sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
       exit 0
@@ -59,6 +66,13 @@ CMD=(nix develop "$REPO_ROOT#default" --command bash -c "cd '$RUST_DIR' && cargo
 
 if [ "$MIGRATE" = true ]; then
   exec nix develop "$REPO_ROOT#default" --command bash -c "cd '$RUST_DIR' && cargo run --release -p api -- migrate"
+fi
+
+if [ "$SEED_ADMIN" = true ]; then
+  # ADMIN_EMAILS / ADMIN_INITIAL_PASSWORD must be exported by the caller.
+  extra=""
+  [ "$RESET_PASSWORD" = true ] && extra="--reset-password"
+  exec nix develop "$REPO_ROOT#default" --command bash -c "cd '$RUST_DIR' && cargo run --release -p api -- seed-admin $extra"
 fi
 
 if [ "$BACKGROUND" = true ]; then
