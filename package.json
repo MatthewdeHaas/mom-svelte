@@ -17,6 +17,8 @@
 		"test:e2e": "TZ=UTC dotenv -e .env.test -- playwright test",
 		"test:all": "pnpm run test && pnpm run test:e2e",
 		"db:reset-test": "bash scripts/reset-test-db.sh",
+		"types:gen": "bash scripts/gen-types.sh",
+		"types:check": "bash scripts/check-types.sh",
 		"auth:schema": "better-auth generate --config src/lib/server/auth.ts --output src/lib/server/db/auth.schema.ts --yes",
 		"lint:migrations": "tsx scripts/lint-migrations.ts",
 		"rust:check": "SQLX_OFFLINE=true cargo check --manifest-path admin-operations-rust/Cargo.toml --workspace",

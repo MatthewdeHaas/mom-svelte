@@ -34,6 +34,7 @@ use db::queries::{
 };
 use domain::{DomainError, Role};
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 use uuid::Uuid;
 
 use crate::{auth::AuthCtx, error::ApiError, state::AppState};
@@ -133,7 +134,8 @@ pub struct CountsQuery {
 }
 
 /// `POST /api/orders/batch/status` — set the given ids to `status`.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, TS)]
+#[ts(export)]
 pub struct SetStatusBatchBody {
     pub ids: Vec<Uuid>,
     pub status: String,
@@ -141,11 +143,16 @@ pub struct SetStatusBatchBody {
 
 /// Response wrapper for `GET /api/orders/counts`. Flat shape, matches
 /// `Record<OrderStatus, number>` on the TS side.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, TS)]
+#[ts(export, rename = "OrderStatusCounts")]
 pub struct CountsResponse {
+    #[ts(type = "number")]
     pub pending: i64,
+    #[ts(type = "number")]
     pub confirmed: i64,
+    #[ts(type = "number")]
     pub fulfilled: i64,
+    #[ts(type = "number")]
     pub cancelled: i64,
 }
 

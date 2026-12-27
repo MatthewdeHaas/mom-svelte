@@ -18,6 +18,7 @@
 use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::{Executor, FromRow, PgExecutor, PgPool, Postgres, QueryBuilder, Transaction};
+use ts_rs::TS;
 use uuid::Uuid;
 
 use super::pagination::{build as build_paginated, offset, Paginated, PaginationParams};
@@ -103,7 +104,8 @@ pub async fn insert_batch(
 
 /// Base order row. All numeric columns are decoded via a `::float8`
 /// cast so sqlx returns `f64` — matches `parseFloat` on the TS side.
-#[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
+#[derive(Debug, Clone, Serialize, Deserialize, FromRow, TS)]
+#[ts(export, rename = "Order")]
 pub struct OrderRow {
     pub id: Uuid,
     pub company_id: Uuid,
@@ -126,7 +128,8 @@ pub struct OrderRow {
 
 /// List-view row — adds the pre-joined `company_name` and nullable
 /// `recipe_name` to avoid an N+1 in the typical table page.
-#[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
+#[derive(Debug, Clone, Serialize, Deserialize, FromRow, TS)]
+#[ts(export, rename = "OrderSummary")]
 pub struct OrderSummaryRow {
     pub id: Uuid,
     pub company_id: Uuid,
@@ -151,7 +154,8 @@ pub struct OrderSummaryRow {
 
 /// Embedded company shape on `OrderDetailRow`. Mirrors `Company` in
 /// `src/lib/types.ts`.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
 pub struct CompanyEmbed {
     pub id: Uuid,
     pub name: String,
@@ -164,7 +168,8 @@ pub struct CompanyEmbed {
 
 /// Embedded recipe shape on `OrderDetailRow`. Mirrors `Recipe` in
 /// `src/lib/types.ts`.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
 pub struct RecipeEmbed {
     pub id: Uuid,
     pub name: String,
@@ -176,7 +181,8 @@ pub struct RecipeEmbed {
 /// Detail-view row — flat order fields plus nested `company` and
 /// optional nested `recipe`. The TS detail response has the same
 /// shape; both consumers can decode this JSON unchanged.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export, rename = "OrderDetail")]
 pub struct OrderDetailRow {
     pub id: Uuid,
     pub company_id: Uuid,
@@ -203,7 +209,9 @@ pub struct OrderDetailRow {
 /// Query-string / JSON input shape for `list`, `list_paginated`,
 /// `counts_by_status`. Every field is optional — presence means
 /// "constrain by this".
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
+#[ts(export)]
+#[ts(optional_fields = nullable)]
 pub struct OrderFilters {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub company_id: Option<Uuid>,
@@ -228,7 +236,9 @@ pub struct OrderFilters {
 /// Input to `create`. `status` / booleans default server-side (same
 /// defaults as TS: pending, false, false, false). Validator at the
 /// API boundary enforces the `order_source` / `status` enums.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export, rename = "InsertOrder")]
+#[ts(optional_fields = nullable)]
 pub struct InsertOrderData {
     pub company_id: Uuid,
     #[serde(default)]
@@ -259,7 +269,9 @@ pub struct InsertOrderData {
 
 /// Input to `update`. Every field is optional; `None` means "leave
 /// as-is" via COALESCE — identical to the TS `UpdateOrder` semantics.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
+#[ts(export, rename = "UpdateOrder")]
+#[ts(optional_fields = nullable)]
 pub struct UpdateOrderData {
     #[serde(default)]
     pub recipe_id: Option<Uuid>,

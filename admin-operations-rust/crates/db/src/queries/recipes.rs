@@ -16,6 +16,7 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Deserializer, Serialize};
 use sqlx::{FromRow, PgExecutor, PgPool, Postgres, QueryBuilder};
+use ts_rs::TS;
 use uuid::Uuid;
 
 use super::pagination::{build as build_paginated, offset, Paginated, PaginationParams};
@@ -105,7 +106,8 @@ where
 
 /// Base recipe row. Decoded via `::float8` cast on `price_per_meal`
 /// so sqlx returns `f64` — matches `parseFloat` on the TS side.
-#[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
+#[derive(Debug, Clone, Serialize, Deserialize, FromRow, TS)]
+#[ts(export, rename = "Recipe")]
 pub struct RecipeRow {
     pub id: Uuid,
     pub name: String,
@@ -115,7 +117,8 @@ pub struct RecipeRow {
 }
 
 /// Allergen embedded under each `RecipeIngredientRow`.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
 pub struct AllergenEmbed {
     pub id: Uuid,
     pub name: String,
@@ -123,7 +126,8 @@ pub struct AllergenEmbed {
 
 /// Ingredient row embedded on `RecipeWithIngredientsRow` and returned
 /// by `get_ingredients` directly. Matches TS `RecipeIngredient`.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export, rename = "RecipeIngredient")]
 pub struct RecipeIngredientRow {
     pub ingredient_id: Uuid,
     pub name: String,
@@ -133,7 +137,8 @@ pub struct RecipeIngredientRow {
 }
 
 /// Recipe + nested ingredient array. Matches TS `RecipeWithIngredients`.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export, rename = "RecipeWithIngredients")]
 pub struct RecipeWithIngredientsRow {
     pub id: Uuid,
     pub name: String,
@@ -150,8 +155,11 @@ pub struct RecipeWithIngredientsRow {
 /// Filters shared by every list endpoint. `search` only applies to
 /// `list_with_ingredients_paginated` — a defaulted `None` is a no-op
 /// for the others.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
+#[ts(export)]
+#[ts(optional_fields = nullable)]
 pub struct ListOpts {
+    #[ts(type = "boolean", optional)]
     #[serde(default)]
     pub include_inactive: bool,
     #[serde(default)]
@@ -160,7 +168,9 @@ pub struct ListOpts {
 
 /// Input to `create`. Matches TS `InsertRecipe`: name is required,
 /// `active` defaults to true server-side.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export, rename = "InsertRecipe")]
+#[ts(optional_fields = nullable)]
 pub struct InsertRecipeData {
     pub name: String,
     #[serde(default)]
@@ -171,19 +181,23 @@ pub struct InsertRecipeData {
 /// - `name` / `active`: `None` = leave as-is (COALESCE).
 /// - `price_per_meal`: three-state via `Option<Option<f64>>`:
 ///   absent (don't touch), `null` (clear), value (set).
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
+#[ts(export, rename = "UpdateRecipe")]
+#[ts(optional_fields = nullable)]
 pub struct UpdateRecipeData {
     #[serde(default)]
     pub name: Option<String>,
     #[serde(default)]
     pub active: Option<bool>,
+    #[ts(type = "number | null", optional)]
     #[serde(default, deserialize_with = "deserialize_optional_opt")]
     pub price_per_meal: Option<Option<f64>>,
 }
 
 /// One line of ingredient attached to a recipe. Used by
 /// `set_ingredients` (full-replace) and `add_ingredient` (one-off upsert).
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
 pub struct IngredientLine {
     pub ingredient_id: Uuid,
     pub amount: f64,

@@ -8,6 +8,9 @@
 //   - Insert/Update types omit server-generated fields
 // =============================================================
 
+// Replace the listed fields of a generated wire type with app-side types.
+type Narrow<T, R> = Omit<T, keyof R> & R;
+
 // -------------------------------------------------------------
 // PRIMITIVES
 // -------------------------------------------------------------
@@ -94,42 +97,21 @@ export interface IngredientWithAllergens extends Ingredient {
 
 // -------------------------------------------------------------
 // RECIPE
+// Wire types are generated from crates/db (see src/lib/generated).
+// The BFF converts ISO date strings to Date (isoToDate in
+// _rust-dispatch.ts), so the app-side shape keeps Date.
 // -------------------------------------------------------------
 
-export interface Recipe {
-  id: string;
-  name: string;
-  active: boolean;
-  created_at: Date;
-  price_per_meal: number | null;
-}
+import type { Recipe as GeneratedRecipe } from './generated/Recipe';
+import type { RecipeWithIngredients as GeneratedRecipeWithIngredients } from './generated/RecipeWithIngredients';
 
-export interface InsertRecipe {
-  name: string;
-  active?: boolean;
-}
-export type UpdateRecipe = Partial<InsertRecipe> & { price_per_meal?: number | null };
+export type Recipe = Narrow<GeneratedRecipe, { created_at: Date }>;
 
-// recipe_ingredients join row — used internally by query layer
-export interface RecipeIngredientRow {
-  recipe_id: string;
-  ingredient_id: string;
-  amount: number;
-  unit: string;
-}
+export type { InsertRecipe } from './generated/InsertRecipe';
+export type { UpdateRecipe } from './generated/UpdateRecipe';
+export type { RecipeIngredient } from './generated/RecipeIngredient';
 
-// What the ingredient looks like when embedded in a recipe
-export interface RecipeIngredient {
-  ingredient_id: string;
-  name: string;
-  amount: number;
-  unit: string;
-  allergen: Allergen[];
-}
-
-export interface RecipeWithIngredients extends Recipe {
-  ingredients: RecipeIngredient[];
-}
+export type RecipeWithIngredients = Narrow<GeneratedRecipeWithIngredients, { created_at: Date }>;
 
 // -------------------------------------------------------------
 // MENU
@@ -215,59 +197,58 @@ export interface AttendanceWithPerson extends Attendance {
 
 // -------------------------------------------------------------
 // ORDER
+// Wire types are generated from crates/db and crates/api (see
+// src/lib/generated). The Rust side stores order_source and status as
+// plain strings; the unions are the API's allowed values, narrowed here.
+// Dates are Date app-side, as for RECIPE.
 // -------------------------------------------------------------
 
-export interface Order {
-  id: string;
-  company_id: string;
-  recipe_id: string | null;
-  created_by: string | null;
+import type { Order as GeneratedOrder } from './generated/Order';
+import type { InsertOrder as GeneratedInsertOrder } from './generated/InsertOrder';
+import type { UpdateOrder as GeneratedUpdateOrder } from './generated/UpdateOrder';
+import type { OrderSummary as GeneratedOrderSummary } from './generated/OrderSummary';
+import type { OrderDetail as GeneratedOrderDetail } from './generated/OrderDetail';
+
+export type Order = Narrow<GeneratedOrder, {
   order_source: OrderSource;
   status: OrderStatus;
-  meal_category: string | null;
-  amount: number;
-  portion_size: number | null;
-  day: number | null;
   serving_date: Date;
   shipment_date: Date;
-  frozen: boolean;
-  chilled: boolean;
-  recurring: boolean;
-  client: string | null;
   created_at: Date;
-}
+}>;
 
-export interface InsertOrder {
-  company_id: string;
-  recipe_id?: string | null;
-  created_by?: string | null;
+export type InsertOrder = Narrow<GeneratedInsertOrder, {
   order_source: OrderSource;
-  status?: OrderStatus;
-  meal_category?: string | null;
-  amount: number;
-  portion_size?: number | null;
-  day?: number | null;
+  status?: OrderStatus | null;
   serving_date: Date | string;
   shipment_date: Date | string;
-  frozen?: boolean;
-  chilled?: boolean;
-  recurring?: boolean;
-  client?: string | null;
-}
-export type UpdateOrder = Partial<Omit<InsertOrder, 'order_source' | 'created_by'>>;
+}>;
+
+export type UpdateOrder = Narrow<GeneratedUpdateOrder, {
+  status?: OrderStatus | null;
+  serving_date?: Date | string | null;
+  shipment_date?: Date | string | null;
+}>;
 
 // For list views — joins just enough to avoid N+1 lookups
-export interface OrderSummary extends Order {
-  company_name: string;
-  recipe_name: string | null;
-}
+export type OrderSummary = Narrow<GeneratedOrderSummary, {
+  order_source: OrderSource;
+  status: OrderStatus;
+  serving_date: Date;
+  shipment_date: Date;
+  created_at: Date;
+}>;
 
 // For detail view — full relations
-export interface OrderDetail extends Order {
+export type OrderDetail = Narrow<GeneratedOrderDetail, {
+  order_source: OrderSource;
+  status: OrderStatus;
+  serving_date: Date;
+  shipment_date: Date;
+  created_at: Date;
   company: Company;
   recipe: Recipe | null;
-  created_by_email: string | null;
-}
+}>;
 
 // -------------------------------------------------------------
 // EXCEL IMPORT
