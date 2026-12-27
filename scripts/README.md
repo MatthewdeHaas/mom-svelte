@@ -40,8 +40,9 @@ admin upsert run against it. Add `--seed` explicitly if you want
 
 ## Admin login
 
-`pnpm run seed:admin` runs on **every** `up.sh` invocation (it's an
-idempotent upsert — safe to re-run). It reads two things from `.env`:
+`api seed-admin` (via `scripts/rust.sh --seed-admin`) runs on **every** `up.sh`
+invocation with `--reset-password`, so the local password follows `.env`.
+It's an idempotent upsert, so it's safe to re-run. It reads two things from `.env`:
 
 | Var | Purpose |
 |---|---|
@@ -58,7 +59,7 @@ Fix:
 # edit .env, set:
 ADMIN_INITIAL_PASSWORD=changeme-rotate-after-first-login
 
-./scripts/up.sh   # re-runs seed:admin, attaches credential account
+./scripts/up.sh   # re-runs api seed-admin, attaches credential account
 ```
 
 Rotate the password from the admin UI once you're in.
