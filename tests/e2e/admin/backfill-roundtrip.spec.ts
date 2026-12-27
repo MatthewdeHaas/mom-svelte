@@ -33,9 +33,9 @@ const COMPANIES = [
 ];
 
 const RECIPES = [
-  { name: `${PREFIX}Butter Chicken`, ingredient: `${PREFIX}Diced Chicken`, amount: 0.1, unit: 'kg', allergen: null },
-  { name: `${PREFIX}Lentil Soup`, ingredient: `${PREFIX}Red Lentils`, amount: 0.15, unit: 'kg', allergen: null },
-  { name: `${PREFIX}Mac and Cheese`, ingredient: `${PREFIX}Cheddar Cheese`, amount: 0.08, unit: 'kg', allergen: `${PREFIX}Dairy` },
+  { name: `${PREFIX}Butter Chicken`, ingredient: `${PREFIX}Diced Chicken`, amount: 0.1, unit: 'kg', allergen: null, portionG: 100 },
+  { name: `${PREFIX}Lentil Soup`, ingredient: `${PREFIX}Red Lentils`, amount: 0.15, unit: 'kg', allergen: null, portionG: 150 },
+  { name: `${PREFIX}Mac and Cheese`, ingredient: `${PREFIX}Cheddar Cheese`, amount: 0.08, unit: 'kg', allergen: `${PREFIX}Dairy`, portionG: 80 },
 ];
 
 // Far-future dates to avoid collision with other tests
@@ -45,12 +45,12 @@ const SHIPMENT_DATE = '2099-03-02';
 // ─── Import rows — what we'll upload via the app ─────────────────────────────
 
 const IMPORT_ROWS = [
-  { company: COMPANIES[0], recipe: RECIPES[0].name, serving_date: SERVING_DATE, shipment_date: SHIPMENT_DATE, meal_category: 'Lunch', amount: 25, storage: 'chilled', notes: '' },
-  { company: COMPANIES[0], recipe: RECIPES[1].name, serving_date: SERVING_DATE, shipment_date: SHIPMENT_DATE, meal_category: 'Soup', amount: 30, storage: 'chilled', notes: '' },
-  { company: COMPANIES[1], recipe: RECIPES[0].name, serving_date: SERVING_DATE, shipment_date: SHIPMENT_DATE, meal_category: 'Lunch', amount: 50, storage: 'chilled', notes: '' },
-  { company: COMPANIES[1], recipe: RECIPES[2].name, serving_date: SERVING_DATE, shipment_date: SHIPMENT_DATE, meal_category: 'Lunch', amount: 20, storage: 'frozen', notes: 'Extra cheesy' },
-  { company: COMPANIES[2], recipe: RECIPES[0].name, serving_date: SERVING_DATE, shipment_date: SHIPMENT_DATE, meal_category: 'Lunch', amount: 15, storage: 'frozen', notes: '' },
-  { company: COMPANIES[2], recipe: RECIPES[2].name, serving_date: SERVING_DATE, shipment_date: SHIPMENT_DATE, meal_category: 'Lunch', amount: 10, storage: 'frozen', notes: '' },
+  { company: COMPANIES[0], recipe: RECIPES[0].name, portion_size: RECIPES[0].portionG, serving_date: SERVING_DATE, shipment_date: SHIPMENT_DATE, meal_category: 'Lunch', amount: 25, storage: 'chilled', notes: '' },
+  { company: COMPANIES[0], recipe: RECIPES[1].name, portion_size: RECIPES[1].portionG, serving_date: SERVING_DATE, shipment_date: SHIPMENT_DATE, meal_category: 'Soup', amount: 30, storage: 'chilled', notes: '' },
+  { company: COMPANIES[1], recipe: RECIPES[0].name, portion_size: RECIPES[0].portionG, serving_date: SERVING_DATE, shipment_date: SHIPMENT_DATE, meal_category: 'Lunch', amount: 50, storage: 'chilled', notes: '' },
+  { company: COMPANIES[1], recipe: RECIPES[2].name, portion_size: RECIPES[2].portionG, serving_date: SERVING_DATE, shipment_date: SHIPMENT_DATE, meal_category: 'Lunch', amount: 20, storage: 'frozen', notes: 'Extra cheesy' },
+  { company: COMPANIES[2], recipe: RECIPES[0].name, portion_size: RECIPES[0].portionG, serving_date: SERVING_DATE, shipment_date: SHIPMENT_DATE, meal_category: 'Lunch', amount: 15, storage: 'frozen', notes: '' },
+  { company: COMPANIES[2], recipe: RECIPES[2].name, portion_size: RECIPES[2].portionG, serving_date: SERVING_DATE, shipment_date: SHIPMENT_DATE, meal_category: 'Lunch', amount: 10, storage: 'frozen', notes: '' },
 ];
 
 // ─── Expected aggregates ─────────────────────────────────────────────────────
@@ -65,7 +65,7 @@ const EXPECTED_PRODUCTION = [
   { recipe: RECIPES[2].name, amount: 30 },
 ];
 
-// Shopping list: ingredient amount × order amount, grouped by ingredient
+// Shopping list: portion size (g) × order amount, for a recipe whose only mass ingredient is the portion
 // Diced Chicken: 0.1 × 90 = 9 kg
 // Red Lentils: 0.15 × 30 = 4.5 kg
 // Cheddar Cheese: 0.08 × 30 = 2.4 kg
@@ -96,6 +96,7 @@ async function buildImportXlsx(
     { header: 'meal_category', key: 'meal_category' },
     { header: 'amount', key: 'amount' },
     { header: 'storage', key: 'storage' },
+    { header: 'portion_size', key: 'portion_size' },
     { header: 'notes', key: 'notes' },
   ];
   for (const row of rows) ws.addRow(row);

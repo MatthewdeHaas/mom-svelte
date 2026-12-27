@@ -42,25 +42,37 @@ struct Aggregated {
     allergens: String,
 }
 
+/// Grams per one unit for mass units. `None` for anything that isn't mass
+/// (ml, ea, ...): those can't be converted to grams from the recipe data.
+fn grams_per_unit(unit: &str) -> Option<f64> {
+    match unit {
+        "mg" => Some(0.001),
+        "g" => Some(1.0),
+        "kg" => Some(1000.0),
+        _ => None,
+    }
+}
+
 /// Grams of finished food one batch of a recipe makes, derived from its
-/// ingredient list: the sum of the gram-denominated ingredient amounts.
-/// Non-gram ingredients (ml, ea, mg) are not counted; see `ingredient_grams`.
+/// ingredient list: the sum of the mass ingredients, converted to grams.
+/// Non-mass ingredients are not counted; see `ingredient_qty`.
 fn batch_mass_g(ings: &[recipes::RecipeIngredientRow]) -> f64 {
     ings.iter()
-        .filter(|i| i.unit == "g")
-        .map(|i| i.amount)
+        .filter_map(|i| grams_per_unit(&i.unit).map(|f| i.amount * f))
         .sum()
 }
 
-/// Grams of `ing` needed to produce `production_g` grams of its recipe.
-/// Returns `None` for non-gram ingredients: they can't be converted to
-/// grams from the recipe data, so they are left off the list.
-fn ingredient_grams(
+/// Quantity of `ing` needed to produce `production_g` grams of its recipe,
+/// returned in the ingredient's own unit (so 0.1 kg stays kg).
+/// The unit factor cancels: `amount × f / batch_g × production_g / f`.
+/// Returns `None` for non-mass ingredients, which are left off the list.
+fn ingredient_qty(
     ing: &recipes::RecipeIngredientRow,
     batch_g: f64,
     production_g: f64,
 ) -> Option<f64> {
-    if ing.unit != "g" || batch_g <= 0.0 {
+    grams_per_unit(&ing.unit)?;
+    if batch_g <= 0.0 {
         return None;
     }
     Some(ing.amount / batch_g * production_g)
@@ -117,7 +129,7 @@ pub async fn generate(
         let batch_g = batch_mass_g(&recipe.ingredients);
 
         for ing in &recipe.ingredients {
-            let Some(grams) = ingredient_grams(ing, batch_g, production_g) else {
+            let Some(qty) = ingredient_qty(ing, batch_g, production_g) else {
                 continue;
             };
             let key = format!("{}::{}", ing.name, ing.unit);
@@ -133,7 +145,7 @@ pub async fn generate(
                     allergens,
                 }
             });
-            entry.total_amount += grams;
+            entry.total_amount += qty;
         }
     }
 
@@ -297,7 +309,7 @@ mod tests {
         // Order row from the week-3 sheet: Portion Size 100, Order Amount 28.
         let batch = batch_mass_g(&four_way());
         let production_g = 100.0 * 28.0; // 2,800 g of food
-        let mix = ingredient_grams(&four_way()[0], batch, production_g).unwrap();
+        let mix = ingredient_qty(&four_way()[0], batch, production_g).unwrap();
         // 100 g of mix per 100.2 g batch, scaled to 2,800 g of food.
         assert_close(mix, 2800.0 * 100.0 / 100.2);
         // Regression: the old formula gave 100 * 2,800 = 280,000 g.
@@ -308,18 +320,39 @@ mod tests {
     fn smaller_portion_scales_the_same_recipe_down() {
         // MIYM row: Portion Size 75, Order Amount 8 -> 600 g of food.
         let batch = batch_mass_g(&four_way());
-        let mix = ingredient_grams(&four_way()[0], batch, 75.0 * 8.0).unwrap();
+        let mix = ingredient_qty(&four_way()[0], batch, 75.0 * 8.0).unwrap();
         assert_close(mix, 600.0 * 100.0 / 100.2);
     }
 
     #[test]
     fn non_gram_ingredients_are_not_converted() {
         let batch = batch_mass_g(&four_way());
-        assert!(ingredient_grams(&four_way()[1], batch, 2800.0).is_none());
+        assert!(ingredient_qty(&four_way()[1], batch, 2800.0).is_none());
+    }
+
+    #[test]
+    fn kg_ingredient_stays_in_kg() {
+        // E2E fixture shape: one 0.1 kg ingredient, portion 100 g, 90 orders.
+        let recipe = vec![ing("Diced Chicken", 0.1, "kg")];
+        let batch = batch_mass_g(&recipe);
+        assert_close(batch, 100.0);
+        assert_close(
+            ingredient_qty(&recipe[0], batch, 100.0 * 90.0).unwrap(),
+            9.0,
+        );
+    }
+
+    #[test]
+    fn mg_is_converted_through_grams() {
+        let recipe = vec![ing("Salt", 500.0, "mg"), ing("Mix", 100.0, "g")];
+        let batch = batch_mass_g(&recipe);
+        assert_close(batch, 100.5);
+        // 500 mg of salt in a 100.5 g batch, scaled to 1,005 g of food = 5 g = 5,000 mg.
+        assert_close(ingredient_qty(&recipe[0], batch, 1005.0).unwrap(), 5000.0);
     }
 
     #[test]
     fn empty_batch_yields_nothing() {
-        assert!(ingredient_grams(&ing("x", 1.0, "g"), 0.0, 100.0).is_none());
+        assert!(ingredient_qty(&ing("x", 1.0, "g"), 0.0, 100.0).is_none());
     }
 }
