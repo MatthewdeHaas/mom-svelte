@@ -64,7 +64,7 @@ pub enum ParseRecipeError {
 /// still mean "no allergens for this row" (same as today). The three-
 /// level degradation is: present-and-populated beats present-and-blank
 /// (= no allergens) beats column-absent (= skip allergen tracking for
-/// this upload). See D2 of `docs/handoff-recipes-importer.md` for the
+/// this upload). See `docs/excel-import.md` for the
 /// user decision.
 const REQUIRED: &[&str] = &["recipe", "ingredient", "amount", "unit"];
 
@@ -303,7 +303,7 @@ fn cell_text(cell: Option<&Cell>) -> Option<String> {
 /// and unit" error fired), which is misleading. `WithUnit` lets the
 /// row loop emit a specific message pointing the user at the fix.
 ///
-/// See D3 of `docs/handoff-recipes-importer.md`.
+/// See `docs/excel-import.md`.
 #[derive(Debug, PartialEq)]
 enum CellAmount {
     /// Clean numeric value.
@@ -356,7 +356,7 @@ fn cell_number(cell: Option<&Cell>) -> CellAmount {
             // Composite `<number><letters>` — e.g. `"100g"`, `"1.00 ml"`,
             // `"0.10 g"`. Pure ASCII, no sign, optional whitespace between
             // number and unit. Matches the regex spelled out in D3 of
-            // `docs/handoff-recipes-importer.md`:
+            // `docs/excel-import.md`:
             //     ^(\d+(?:\.\d+)?)\s*([a-zA-Z]+)$
             // Hand-rolled rather than pulling in `regex` because this is
             // the only pattern this parser needs.
@@ -464,7 +464,7 @@ mod tests {
                 assert!(s.contains("unit"));
                 // `allergens` is intentionally NOT required at the
                 // column level — see D2 of
-                // `docs/handoff-recipes-importer.md`. Its absence must
+                // `docs/excel-import.md`. Its absence must
                 // not surface here.
                 assert!(
                     !s.contains("allergens"),

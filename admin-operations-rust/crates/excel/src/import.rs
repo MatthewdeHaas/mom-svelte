@@ -262,7 +262,7 @@ pub fn plan_import_pure(
     // placeholders — skip the row (don't push to `normalised`) and emit
     // one `ZeroAmountRowSkipped` warning carrying the customer/recipe
     // for the summary line. See D1 of
-    // `docs/handoff-recipes-importer.md` for the data behind this
+    // `docs/excel-import.md` for the data behind this
     // (87/87 placeholder rows on the real-client WS 26 sheet, uniformly
     // literal `0`, clustered by customer × recipe). Predicate is WIDE
     // — any row with amount == 0 is skipped regardless of other fields.

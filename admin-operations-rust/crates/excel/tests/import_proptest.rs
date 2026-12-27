@@ -285,7 +285,7 @@ enum BadField {
     // reaches `validate_row`, so a workbook with every row set to
     // amount=0 produces `orders.is_empty() && errors.is_empty()` —
     // which would break this property's "at least one error" invariant.
-    // See D1 of `docs/handoff-recipes-importer.md` and the dedicated
+    // See `docs/excel-import.md` and the dedicated
     // filter tests in `tests/zero_amount_filter.rs`.
     NonNumericAmount,
     BadMeal,

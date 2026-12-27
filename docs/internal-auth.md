@@ -1,9 +1,9 @@
 # Internal auth: SvelteKit ↔ Rust
 
-Both services sit on the same Railway private network. We don't expose
-the Rust service to the public internet. Even so, the SvelteKit image
-could leak or an egress rule could regress — so every request between
-them is HMAC-signed and timestamp-bound. Belt and braces.
+The Rust service is on a private network, and browsers never reach it. We
+still sign every request and bind it to a timestamp. If the SvelteKit image
+leaked, or an egress rule regressed, the Rust side would still refuse
+unsigned traffic.
 
 ## Protocol
 
@@ -12,80 +12,61 @@ Six headers, all required:
 | Header | Value |
 |---|---|
 | `X-Internal-User` | Better Auth user id (opaque string) |
-| `X-Internal-Role` | `admin` or `client` (lowercase) |
-| `X-Internal-Company` | UUID or empty string when unscoped |
-| `X-Internal-Timestamp` | Unix seconds (integer, as string) |
-| `X-Internal-Nonce` | ≥16 random bytes, hex-encoded (so ≥32 chars) |
+| `X-Internal-Role` | `admin` or `client`, lowercase |
+| `X-Internal-Company` | UUID, or an empty string when the caller is unscoped |
+| `X-Internal-Timestamp` | Unix seconds, as a decimal string |
+| `X-Internal-Nonce` | At least 16 random bytes, hex-encoded (32+ characters) |
 | `X-Internal-Auth` | `hex(HMAC-SHA256(secret, payload))` |
 
-**Canonical payload** (pipe-delimited, no trailing newline):
+The signed payload is the pipe-delimited string:
 
 ```
 <user_id>|<role>|<company_id_or_empty>|<timestamp>|<nonce>
 ```
 
-Any change to the field order, delimiter, or encoding breaks every
-request. The signer (`src/lib/server/api-client.ts`) and the verifier
-(`admin-operations-rust/crates/api/src/auth.rs`) must land such a
-change in the same commit.
+No trailing newline. The signer (`src/lib/server/api-client.ts`) and the
+verifier (`admin-operations-rust/crates/api/src/auth.rs`) must change
+together. A change to field order, delimiter or encoding breaks every request.
 
-## Verification rules (Rust side)
+`X-Request-Id` is forwarded but not signed. It's a log-correlation aid, and
+a proxy that rewrites it shouldn't invalidate a request.
+
+## Verification (Rust)
 
 1. All six headers present and ASCII.
-2. `|timestamp - now| ≤ 60s`.
-3. `len(nonce) ≥ 32`.
-4. HMAC matches (constant-time compare).
-5. Nonce not seen in the last 60s (in-memory `DashMap`, sweep every 5s).
+2. `|timestamp - now| ≤ 60 s`.
+3. Nonce at least 32 characters.
+4. HMAC matches, compared in constant time.
+5. Nonce not seen in the last 60 seconds.
 
-Failures all return `401 Unauthorized` with no body — the reason is
-logged on the Rust side at `warn`.
+Any failure returns `401` with no body. The reason is logged at `warn`.
 
-### Why both a timestamp window *and* a nonce cache?
+### Why both a timestamp window and a nonce cache
 
-The timestamp alone leaves a 60-second replay window where a captured
-request can be re-sent verbatim. The nonce cache closes that window:
-first use succeeds, every subsequent use inside the cache's TTL (also
-60s) is rejected as `nonce replay`. The two TTLs match deliberately —
-there is no window where a nonce's signature is still valid but the
-cache has forgotten it.
+The timestamp alone leaves a 60-second window in which a captured request
+can be replayed. The nonce cache closes that window. The first use succeeds,
+and any reuse within 60 seconds is rejected. Both TTLs are 60 seconds, so a
+nonce's signature never outlives the cache entry that guards it.
 
-Order matters. The Rust verifier checks HMAC *before* consulting the
-nonce cache. If we cached nonces first, an attacker could poison the
-cache with garbage nonces and signatures, forcing legitimate requests
-to fail. HMAC-first means only a well-formed request even touches the
-cache.
+The HMAC is checked before the nonce cache. If nonces were recorded first, an
+attacker could fill the cache with junk and make legitimate requests fail.
+Only a correctly signed request reaches the cache.
 
-## Secret management
+The cache is in memory and per process. See `docs/architecture.md` §11 before
+running more than one Rust replica.
 
-- `INTERNAL_AUTH_SECRET` — ≥32 bytes, generated with `openssl rand -hex 32`.
-- Set on both services in Railway (and in `.env` locally).
-- Rotation: deploy both services with the new secret in the same
-  Railway rollout. In-flight requests signed with the old secret will
-  401 for the duration of the rollover — this is an accepted ~seconds
-  of blips, not a correctness problem (SvelteKit surfaces internal
-  errors to the user as a toast and the client retries manually).
+## Secrets
 
-## Local development
+- `INTERNAL_AUTH_SECRET` is at least 32 bytes. Generate it with
+  `openssl rand -hex 32`.
+- Both services must hold the same value. Production values are set per
+  service in Railway. Locally, both read `.env`.
+- Rotate it on both services in the same rollout. Requests signed with the
+  old value fail with 401 until both sides have the new one. That window is
+  a few seconds, and users see an error they can retry.
 
-`./scripts/up.sh` starts Postgres and the Rust API, and `pnpm dev` runs
-SvelteKit. Both services read the shared secret from `.env`. The Rust container image is built by Nix (`.#api-image`).
+## Tests
 
-For bare-metal Rust dev (faster incremental builds):
-
-```sh
-cargo run --manifest-path admin-operations-rust/Cargo.toml --bin api
-```
-
-Then run SvelteKit against it:
-
-```sh
-RUST_API_URL=http://localhost:8080 pnpm dev
-```
-
-## Testing
-
-- The Rust verifier has unit tests covering: valid request, tampered
-  payload, old timestamp, replay, UUID parse, missing header. Run via
-  `pnpm rust:test`.
-- Integration between the two services lands with the first ported
-  domain (Phase 3 of the Rust migration).
+The Rust verifier's unit tests in `auth.rs` cover a valid request, a
+tampered payload, an old timestamp, a replayed nonce, a malformed UUID and a
+missing header. Run them with `cargo test -p api auth`.

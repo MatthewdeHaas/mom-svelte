@@ -102,7 +102,7 @@ pub enum ImportWarning {
     /// slot and leave Amount at 0 for the ones NOT ordered this week.
     /// Treat as a placeholder — skip the row, don't error. See
     /// `plan_import_pure` STEP 4 and D1 of
-    /// `docs/handoff-recipes-importer.md` for the data behind this.
+    /// `docs/excel-import.md` for the data behind this.
     ZeroAmountRowSkipped {
         #[serde(default)]
         row: Option<i64>,
