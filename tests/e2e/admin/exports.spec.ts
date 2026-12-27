@@ -181,7 +181,7 @@ test.describe('Shopping List export', () => {
     const row = findDataRow(sheet, E2E_INGREDIENT_NAME);
     expect(row, `Row for "${E2E_INGREDIENT_NAME}" not found`).toBeDefined();
 
-    // recipe_ingredient.amount (2) × order.amount (3) = 6 kg
+    // portion_size (2000 g) × order.amount (3) = 6 kg; the recipe's only mass ingredient is 2 kg
     const totalAmount = Number(row!.getCell(2).value);
     expect(totalAmount).toBe(6);
     expect(String(row!.getCell(3).value ?? '').trim()).toBe('kg');
