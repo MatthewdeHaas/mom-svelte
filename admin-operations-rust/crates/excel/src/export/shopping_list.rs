@@ -42,8 +42,7 @@ struct Aggregated {
     allergens: String,
 }
 
-/// Grams per one unit for mass units. `None` for anything that isn't mass
-/// (ml, ea, ...): those can't be converted to grams from the recipe data.
+/// Grams per one unit for mass units. `None` for anything else.
 fn grams_per_unit(unit: &str) -> Option<f64> {
     match unit {
         "mg" => Some(0.001),
@@ -53,29 +52,152 @@ fn grams_per_unit(unit: &str) -> Option<f64> {
     }
 }
 
-/// Grams of finished food one batch of a recipe makes, derived from its
-/// ingredient list: the sum of the mass ingredients, converted to grams.
-/// Non-mass ingredients are not counted; see `ingredient_qty`.
+/// Units the list knows how to handle. Anything else fails the export.
+fn is_known_unit(unit: &str) -> bool {
+    grams_per_unit(unit).is_some() || unit == "ml" || unit == "ea"
+}
+
+/// Grams of finished food one batch makes: the sum of the mass ingredients.
 fn batch_mass_g(ings: &[recipes::RecipeIngredientRow]) -> f64 {
     ings.iter()
         .filter_map(|i| grams_per_unit(&i.unit).map(|f| i.amount * f))
         .sum()
 }
 
-/// Quantity of `ing` needed to produce `production_g` grams of its recipe,
-/// returned in the ingredient's own unit (so 0.1 kg stays kg).
-/// The unit factor cancels: `amount × f / batch_g × production_g / f`.
-/// Returns `None` for non-mass ingredients, which are left off the list.
-fn ingredient_qty(
-    ing: &recipes::RecipeIngredientRow,
-    batch_g: f64,
-    production_g: f64,
-) -> Option<f64> {
-    grams_per_unit(&ing.unit)?;
-    if batch_g <= 0.0 {
-        return None;
+/// Scale factor that turns one batch of a recipe into `production` units of it.
+///
+/// Every ingredient is multiplied by the same factor and keeps its own unit,
+/// so grams, ml and counts are never added together:
+/// - a recipe with mass ingredients: the batch is its mass in grams and
+///   production is `portion_size × order amount` in grams;
+/// - a recipe with no mass ingredient but some `ea`: the batch is its count
+///   and production is `portion_size × order amount` items. Other ingredients
+///   (for example ml) scale by the same ratio. One burger per portion makes
+///   30 ml of hoisin per burger.
+/// - a recipe with only `ml` ingredients: the batch is its volume and
+///   production is `portion_size × order amount`.
+///
+/// Anything else (no ingredients, or no mass, count or volume) has no batch
+/// to scale from, and the export refuses it.
+fn scale_ratio(ings: &[recipes::RecipeIngredientRow], production: f64) -> Result<f64, String> {
+    let batch_g = batch_mass_g(ings);
+    if batch_g > 0.0 {
+        return Ok(production / batch_g);
     }
-    Some(ing.amount / batch_g * production_g)
+    let ea: f64 = ings
+        .iter()
+        .filter(|i| i.unit == "ea")
+        .map(|i| i.amount)
+        .sum();
+    let ml: f64 = ings
+        .iter()
+        .filter(|i| i.unit == "ml")
+        .map(|i| i.amount)
+        .sum();
+    if ea > 0.0 {
+        Ok(production / ea)
+    } else if ml > 0.0 {
+        Ok(production / ml)
+    } else {
+        Err("no mass, count or volume ingredient to scale from".to_string())
+    }
+}
+
+/// One order line, as the list needs it.
+#[derive(Debug, Clone)]
+struct OrderLine {
+    pub recipe_id: Option<Uuid>,
+    pub portion: Option<f64>,
+    pub amount: f64,
+}
+
+/// Shopping-list rows for a set of orders. Pure: no database, so the math is
+/// testable. Fails (rather than returning a short list) if any order can't be
+/// scaled or any ingredient on any ordered recipe would be left out.
+fn build_rows(
+    lines: &[OrderLine],
+    recipe_map: &std::collections::HashMap<Uuid, &recipes::RecipeWithIngredientsRow>,
+) -> Result<Vec<Aggregated>, ExportError> {
+    let incomplete = |msg: String| ExportError::Incomplete(msg);
+    let mut agg: IndexMap<String, Aggregated> = IndexMap::new();
+    // Every (name, unit) that must appear, taken from the recipes themselves.
+    let mut expected: BTreeSet<String> = BTreeSet::new();
+
+    for line in lines {
+        let Some(rid) = line.recipe_id else {
+            return Err(incomplete(
+                "an order in the window has no recipe".to_string(),
+            ));
+        };
+        let Some(recipe) = recipe_map.get(&rid) else {
+            return Err(incomplete(format!(
+                "recipe {rid} is missing from the database"
+            )));
+        };
+        let Some(portion) = line.portion else {
+            return Err(incomplete(format!(
+                "order for \"{}\" has no portion size",
+                recipe.name
+            )));
+        };
+        if recipe.ingredients.is_empty() {
+            return Err(incomplete(format!(
+                "recipe \"{}\" has no ingredients",
+                recipe.name
+            )));
+        }
+        if let Some(bad) = recipe.ingredients.iter().find(|i| !is_known_unit(&i.unit)) {
+            return Err(incomplete(format!(
+                "recipe \"{}\" uses unit \"{}\" for \"{}\", which the list cannot total",
+                recipe.name, bad.unit, bad.name
+            )));
+        }
+
+        let production = portion * line.amount;
+        let ratio = scale_ratio(&recipe.ingredients, production).map_err(|why| {
+            incomplete(format!(
+                "recipe \"{}\" cannot be scaled: {why}",
+                recipe.name
+            ))
+        })?;
+
+        for ing in &recipe.ingredients {
+            let key = format!("{}::{}", ing.name, ing.unit);
+            expected.insert(key.clone());
+            let entry = agg.entry(key).or_insert_with(|| {
+                // Allergen names: dedupe + sort for stable output.
+                let names: BTreeSet<&str> = ing.allergen.iter().map(|a| a.name.as_str()).collect();
+                let allergens = names.into_iter().collect::<Vec<_>>().join(", ");
+                Aggregated {
+                    name: ing.name.clone(),
+                    total_amount: 0.0,
+                    unit: ing.unit.clone(),
+                    allergens,
+                }
+            });
+            entry.total_amount += ing.amount * ratio;
+        }
+    }
+
+    // Completeness: every ingredient the window needs has a row with a
+    // positive total. This is the guard against a short list.
+    let missing: Vec<&String> = expected
+        .iter()
+        .filter(|k| !matches!(agg.get(*k), Some(a) if a.total_amount > 0.0))
+        .collect();
+    if !missing.is_empty() {
+        return Err(incomplete(format!(
+            "shopping list would omit {} ingredient(s): {}",
+            missing.len(),
+            missing
+                .iter()
+                .map(|s| s.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        )));
+    }
+
+    Ok(agg.into_values().collect())
 }
 
 /// Build the shopping-list xlsx. `from` / `to` are inclusive on
@@ -105,56 +227,20 @@ pub async fn generate(
     };
 
     let recipes_vec = recipes::get_with_ingredients_by_ids(pool, &recipe_ids).await?;
-
-    // id → recipe lookup; TS `getRecipesWithIngredientsByIds` returns a
-    // Map, this helper returns a Vec, so index it ourselves.
     let recipe_map: std::collections::HashMap<Uuid, &recipes::RecipeWithIngredientsRow> =
         recipes_vec.iter().map(|r| (r.id, r)).collect();
 
-    // Aggregate by `name::unit`. IndexMap preserves insertion order so
-    // tests that round-trip the output can read it back in a stable
-    // sequence.
-    let mut agg: IndexMap<String, Aggregated> = IndexMap::new();
+    let lines: Vec<OrderLine> = orders_vec
+        .iter()
+        .map(|o| OrderLine {
+            recipe_id: o.recipe_id,
+            portion: o.portion_size,
+            amount: o.amount,
+        })
+        .collect();
 
-    for order in &orders_vec {
-        let Some(rid) = order.recipe_id else { continue };
-        let Some(recipe) = recipe_map.get(&rid) else {
-            continue;
-        };
-        // Orders without a portion size can't be turned into grams; skip them.
-        let Some(portion) = order.portion_size else {
-            continue;
-        };
-        let production_g = portion * order.amount;
-        let batch_g = batch_mass_g(&recipe.ingredients);
-
-        for ing in &recipe.ingredients {
-            let Some(qty) = ingredient_qty(ing, batch_g, production_g) else {
-                continue;
-            };
-            let key = format!("{}::{}", ing.name, ing.unit);
-            let entry = agg.entry(key).or_insert_with(|| {
-                // Allergen names: dedupe + sort for stable output.
-                // BTreeSet handles both in one shot.
-                let names: BTreeSet<&str> = ing.allergen.iter().map(|a| a.name.as_str()).collect();
-                let allergens = names.into_iter().collect::<Vec<_>>().join(", ");
-                Aggregated {
-                    name: ing.name.clone(),
-                    total_amount: 0.0,
-                    unit: ing.unit.clone(),
-                    allergens,
-                }
-            });
-            entry.total_amount += qty;
-        }
-    }
-
-    // Sort by ingredient name (case-insensitive). TS uses
-    // `localeCompare(..., { sensitivity: 'base' })` — the ASCII-fold
-    // here matches for the ingredient names we actually ship (no
-    // non-ASCII in the dataset today). If that changes, swap to
-    // `unicase` / `caseless`.
-    let mut rows: Vec<Aggregated> = agg.into_values().collect();
+    let mut rows = build_rows(&lines, &recipe_map)?;
+    // Sort by ingredient name (case-insensitive), as the TS source did.
     rows.sort_by_key(|a| a.name.to_lowercase());
 
     build_workbook(&rows)
@@ -271,6 +357,7 @@ fn build_workbook(rows: &[Aggregated]) -> Result<Vec<u8>, ExportError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::HashMap;
 
     fn ing(name: &str, amount: f64, unit: &str) -> recipes::RecipeIngredientRow {
         recipes::RecipeIngredientRow {
@@ -279,6 +366,20 @@ mod tests {
             amount,
             unit: unit.to_string(),
             allergen: Vec::new(),
+        }
+    }
+
+    fn recipe(
+        name: &str,
+        ings: Vec<recipes::RecipeIngredientRow>,
+    ) -> recipes::RecipeWithIngredientsRow {
+        recipes::RecipeWithIngredientsRow {
+            id: Uuid::new_v4(),
+            name: name.to_string(),
+            active: true,
+            created_at: chrono::Utc::now(),
+            price_per_meal: None,
+            ingredients: ings,
         }
     }
 
@@ -299,60 +400,202 @@ mod tests {
         );
     }
 
+    /// Run `build_rows` for one recipe and a list of (portion, amount) orders.
+    fn run(
+        rec: &recipes::RecipeWithIngredientsRow,
+        orders: &[(Option<f64>, f64)],
+    ) -> Result<Vec<Aggregated>, ExportError> {
+        let map: HashMap<Uuid, &recipes::RecipeWithIngredientsRow> = HashMap::from([(rec.id, rec)]);
+        let lines: Vec<OrderLine> = orders
+            .iter()
+            .map(|(p, a)| OrderLine {
+                recipe_id: Some(rec.id),
+                portion: *p,
+                amount: *a,
+            })
+            .collect();
+        build_rows(&lines, &map)
+    }
+
+    fn total(rows: &[Aggregated], name: &str, unit: &str) -> f64 {
+        rows.iter()
+            .find(|r| r.name == name && r.unit == unit)
+            .unwrap_or_else(|| panic!("no row for {name} ({unit})"))
+            .total_amount
+    }
+
     #[test]
-    fn batch_mass_counts_only_gram_ingredients() {
+    fn batch_mass_counts_only_mass_ingredients() {
         assert_close(batch_mass_g(&four_way()), 100.2);
     }
 
     #[test]
     fn mix_for_one_order_is_the_share_of_grams_produced() {
-        // Order row from the week-3 sheet: Portion Size 100, Order Amount 28.
-        let batch = batch_mass_g(&four_way());
-        let production_g = 100.0 * 28.0; // 2,800 g of food
-        let mix = ingredient_qty(&four_way()[0], batch, production_g).unwrap();
-        // 100 g of mix per 100.2 g batch, scaled to 2,800 g of food.
-        assert_close(mix, 2800.0 * 100.0 / 100.2);
+        // Week-3 sheet row: Portion Size 100, Order Amount 28 -> 2,800 g of food.
+        let rec = recipe("4 way vegetables", four_way());
+        let rows = run(&rec, &[(Some(100.0), 28.0)]).unwrap();
+        assert_close(
+            total(&rows, "4 way mix vegetable", "g"),
+            2800.0 * 100.0 / 100.2,
+        );
         // Regression: the old formula gave 100 * 2,800 = 280,000 g.
-        assert!(mix < 3000.0);
+        assert!(total(&rows, "4 way mix vegetable", "g") < 3000.0);
+    }
+
+    #[test]
+    fn oil_scales_with_the_batch_not_with_grams_of_food() {
+        // 1 ml oil per 100.2 g batch. 2,800 g of food is 2,800 / 100.2 batches,
+        // so about 27.9 ml of oil. Scaling ml by grams would give 2,800 ml.
+        let rec = recipe("4 way vegetables", four_way());
+        let rows = run(&rec, &[(Some(100.0), 28.0)]).unwrap();
+        assert_close(total(&rows, "Oil - Sunflower", "ml"), 2800.0 / 100.2);
     }
 
     #[test]
     fn smaller_portion_scales_the_same_recipe_down() {
         // MIYM row: Portion Size 75, Order Amount 8 -> 600 g of food.
-        let batch = batch_mass_g(&four_way());
-        let mix = ingredient_qty(&four_way()[0], batch, 75.0 * 8.0).unwrap();
-        assert_close(mix, 600.0 * 100.0 / 100.2);
-    }
-
-    #[test]
-    fn non_gram_ingredients_are_not_converted() {
-        let batch = batch_mass_g(&four_way());
-        assert!(ingredient_qty(&four_way()[1], batch, 2800.0).is_none());
+        let rec = recipe("4 way vegetables", four_way());
+        let rows = run(&rec, &[(Some(75.0), 8.0)]).unwrap();
+        assert_close(
+            total(&rows, "4 way mix vegetable", "g"),
+            600.0 * 100.0 / 100.2,
+        );
     }
 
     #[test]
     fn kg_ingredient_stays_in_kg() {
         // E2E fixture shape: one 0.1 kg ingredient, portion 100 g, 90 orders.
-        let recipe = vec![ing("Diced Chicken", 0.1, "kg")];
-        let batch = batch_mass_g(&recipe);
-        assert_close(batch, 100.0);
-        assert_close(
-            ingredient_qty(&recipe[0], batch, 100.0 * 90.0).unwrap(),
-            9.0,
-        );
+        let rec = recipe("Butter Chicken", vec![ing("Diced Chicken", 0.1, "kg")]);
+        let rows = run(&rec, &[(Some(100.0), 90.0)]).unwrap();
+        assert_close(total(&rows, "Diced Chicken", "kg"), 9.0);
     }
 
     #[test]
     fn mg_is_converted_through_grams() {
-        let recipe = vec![ing("Salt", 500.0, "mg"), ing("Mix", 100.0, "g")];
-        let batch = batch_mass_g(&recipe);
-        assert_close(batch, 100.5);
-        // 500 mg of salt in a 100.5 g batch, scaled to 1,005 g of food = 5 g = 5,000 mg.
-        assert_close(ingredient_qty(&recipe[0], batch, 1005.0).unwrap(), 5000.0);
+        let rec = recipe(
+            "Seasoned",
+            vec![ing("Salt", 500.0, "mg"), ing("Mix", 100.0, "g")],
+        );
+        let rows = run(&rec, &[(Some(1005.0), 1.0)]).unwrap();
+        // 500 mg salt in a 100.5 g batch, scaled to 1,005 g of food = 5 g = 5,000 mg.
+        assert_close(total(&rows, "Salt", "mg"), 5000.0);
     }
 
     #[test]
-    fn empty_batch_yields_nothing() {
-        assert!(ingredient_qty(&ing("x", 1.0, "g"), 0.0, 100.0).is_none());
+    fn count_only_recipe_is_one_per_portion() {
+        // Sheet rows: Apple, 1 ea per portion, 175 ordered.
+        let rec = recipe("Apple", vec![ing("Apple", 1.0, "ea")]);
+        let rows = run(&rec, &[(Some(1.0), 175.0)]).unwrap();
+        assert_close(total(&rows, "Apple", "ea"), 175.0);
+    }
+
+    #[test]
+    fn count_recipe_with_several_per_portion() {
+        // Biscoff Biscuits: 3 ea per portion, portion 3, 24 ordered -> 72 biscuits.
+        let rec = recipe("Biscoff Biscuits", vec![ing("Biscoff Biscuits", 3.0, "ea")]);
+        let rows = run(&rec, &[(Some(3.0), 24.0)]).unwrap();
+        assert_close(total(&rows, "Biscoff Biscuits", "ea"), 72.0);
+    }
+
+    #[test]
+    fn ml_only_recipe_scales_by_its_volume() {
+        let rec = recipe(
+            "Dressing",
+            vec![
+                ing("Oil - Olive", 10.0, "ml"),
+                ing("Lemon Juice", 5.0, "ml"),
+            ],
+        );
+        let rows = run(&rec, &[(Some(2.0), 3.0)]).unwrap();
+        // production 6 against a 15 ml batch: 10 ml -> 4 ml, 5 ml -> 2 ml.
+        assert_close(total(&rows, "Oil - Olive", "ml"), 4.0);
+        assert_close(total(&rows, "Lemon Juice", "ml"), 2.0);
+    }
+
+    #[test]
+    fn order_without_portion_size_fails_instead_of_dropping() {
+        let rec = recipe("4 way vegetables", four_way());
+        let err = run(&rec, &[(None, 28.0)]).unwrap_err();
+        assert!(err.to_string().contains("no portion size"), "{err}");
+    }
+
+    #[test]
+    fn recipe_with_no_ingredients_fails() {
+        let rec = recipe("Empty", vec![]);
+        let err = run(&rec, &[(Some(1.0), 1.0)]).unwrap_err();
+        assert!(err.to_string().contains("no ingredients"), "{err}");
+    }
+
+    #[test]
+    fn unknown_unit_fails_instead_of_dropping() {
+        let rec = recipe("Odd", vec![ing("Mystery", 2.0, "cup")]);
+        let err = run(&rec, &[(Some(1.0), 1.0)]).unwrap_err();
+        assert!(err.to_string().contains("cup"), "{err}");
+    }
+
+    #[test]
+    fn hoisin_burger_scales_by_the_burger_count() {
+        // Hoisin Beef Burger: 1 burger and 30 ml hoisin per portion. No mass.
+        let rec = recipe(
+            "Hoisin Beef Burger",
+            vec![
+                ing("Beef Burger - Halal", 1.0, "ea"),
+                ing("Hoisin Sauce", 30.0, "ml"),
+            ],
+        );
+        let rows = run(&rec, &[(Some(1.0), 10.0)]).unwrap();
+        assert_close(total(&rows, "Beef Burger - Halal", "ea"), 10.0);
+        assert_close(total(&rows, "Hoisin Sauce", "ml"), 300.0);
+    }
+
+    #[test]
+    fn ml_only_recipe_without_count_still_scales() {
+        let rec = recipe("Water", vec![ing("Water", 500.0, "ml")]);
+        let rows = run(&rec, &[(Some(250.0), 2.0)]).unwrap();
+        assert_close(total(&rows, "Water", "ml"), 500.0);
+    }
+
+    #[test]
+    fn every_ingredient_of_every_ordered_recipe_appears() {
+        let a = recipe("4 way vegetables", four_way());
+        let b = recipe("Apple", vec![ing("Apple", 1.0, "ea")]);
+        let c = recipe("Dressing", vec![ing("Oil - Olive", 10.0, "ml")]);
+        let map: HashMap<Uuid, &recipes::RecipeWithIngredientsRow> =
+            [&a, &b, &c].into_iter().map(|r| (r.id, r)).collect();
+        let lines = vec![
+            OrderLine {
+                recipe_id: Some(a.id),
+                portion: Some(100.0),
+                amount: 28.0,
+            },
+            OrderLine {
+                recipe_id: Some(b.id),
+                portion: Some(1.0),
+                amount: 175.0,
+            },
+            OrderLine {
+                recipe_id: Some(c.id),
+                portion: Some(2.0),
+                amount: 3.0,
+            },
+        ];
+        let rows = build_rows(&lines, &map).unwrap();
+        let keys: BTreeSet<String> = rows
+            .iter()
+            .map(|r| format!("{}::{}", r.name, r.unit))
+            .collect();
+        let want: BTreeSet<String> = [
+            "4 way mix vegetable::g",
+            "Oil - Sunflower::ml",
+            "Salt - Coarse - Kosher::g",
+            "Spice - Pepper - Black - Ground::g",
+            "Apple::ea",
+            "Oil - Olive::ml",
+        ]
+        .map(String::from)
+        .into_iter()
+        .collect();
+        assert_eq!(keys, want);
+        assert!(rows.iter().all(|r| r.total_amount > 0.0));
     }
 }
