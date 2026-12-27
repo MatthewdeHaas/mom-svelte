@@ -146,5 +146,5 @@ with `pkill -f "vite dev"`.
   SvelteKit and Rust.
 - [`docs/excel-import.md`](docs/excel-import.md) — the spreadsheet import
   pipeline and its error rules.
-- [`docs/todo/`](docs/todo/) — open cleanup items.
+- [`docs/TODO.md`](docs/TODO.md) — open cleanup items, in priority order.
 - [`AGENTS.md`](AGENTS.md) — short orientation for AI coding sessions.
