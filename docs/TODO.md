@@ -6,14 +6,6 @@ elsewhere.
 
 ## Open
 
-### 2. Split `_rust-dispatch.ts` by domain
-
-`src/lib/server/queries/_rust-dispatch.ts` is 1,751 lines and holds every
-wrapper for every domain. Split it into one module per Rust domain
-(`orders.ts`, `recipes.ts`, `companies.ts`, …), using the same names as the
-modules in `crates/api/src`. Keep a barrel `index.ts` so imports don't change.
-Pure move, no behaviour change.
-
 ### 3. Extract components from long pages, when touching them
 
 Pages over 500 lines:
@@ -27,6 +19,13 @@ Extract a component only when a change already touches that section. No
 standalone sweep.
 
 ## Done
+
+### 2. Split `_rust-dispatch.ts` by domain (#35)
+
+`src/lib/server/queries/_rust-dispatch/` has one module per Rust domain,
+named after `crates/api/src`. Shared fetch, serialize and conflict helpers
+live in `shared.ts`, and `index.ts` is the barrel, so imports are unchanged.
+Pure move; every body line comes from the old file.
 
 ### 1. Generate TypeScript types from the Rust API (#33)
 
