@@ -58,6 +58,9 @@ jobs:
   deploy:
     name: Deploy ${{ matrix.service }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read   # `gh run list` to resolve the latest published Release
     # Only run on successful Release completions, OR manual dispatch.
     if: >
       github.event_name == 'workflow_dispatch' ||
@@ -89,10 +92,34 @@ jobs:
     #     still exist in GHCR — retention is `min-versions-to-keep: 10`
     #     on the publish side, so the last 10 pushes are always
     #     reachable.
-    env:
-      IMAGE_SHA: ${{ inputs.image_sha || github.event.workflow_run.head_sha || github.sha }}
 
     steps:
+      # Decide which published SHA to deploy:
+      #   - explicit `image_sha` input (pin / rollback) wins;
+      #   - a Release workflow_run deploys the SHA that Release just built;
+      #   - a bare manual dispatch deploys the newest SUCCESSFUL Release on
+      #     main. Docs-only merges skip Release, so HEAD may have no image.
+      - name: Resolve image SHA
+        id: sha
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REQUESTED: ${{ inputs.image_sha }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          if [ -n "$REQUESTED" ]; then
+            sha="$REQUESTED"
+          elif [ -n "$RUN_SHA" ]; then
+            sha="$RUN_SHA"
+          else
+            sha=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow release.yaml \
+              --branch main --status success --limit 1 --json headSha -q '.[0].headSha')
+            echo "Manual dispatch with no image_sha: using latest successful Release on main"
+          fi
+          [ -n "$sha" ] || { echo "::error::no SHA resolved"; exit 1; }
+          echo "Deploying image SHA $sha"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
       # Resolve the service ID for this matrix entry via Railway's
       # GraphQL API. The project token self-identifies project +
       # environment; we query the project's service list and match
@@ -186,7 +213,7 @@ jobs:
       # container (seen with ab9527ee: deploy-only commit, no Release run).
       - name: Verify image exists in GHCR
         env:
-          IMAGE: ${{ matrix.image_repo }}:${{ env.IMAGE_SHA }}
+          IMAGE: ${{ matrix.image_repo }}:${{ steps.sha.outputs.sha }}
         run: |
           set -euo pipefail
           docker manifest inspect "$IMAGE" >/dev/null || {
@@ -204,7 +231,7 @@ jobs:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
           SERVICE_ID: ${{ steps.resolve.outputs.service_id }}
           ENV_ID: ${{ steps.resolve.outputs.environment_id }}
-          IMAGE: ${{ matrix.image_repo }}:${{ env.IMAGE_SHA }}
+          IMAGE: ${{ matrix.image_repo }}:${{ steps.sha.outputs.sha }}
         run: |
           set -euo pipefail
           mutation=$(jq -nc --arg sid "$SERVICE_ID" --arg eid "$ENV_ID" --arg img "$IMAGE" \
