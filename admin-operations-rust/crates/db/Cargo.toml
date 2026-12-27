@@ -19,6 +19,7 @@ anyhow.workspace = true
 # both features in here rather than making every caller re-export.
 uuid.workspace = true
 chrono.workspace = true
+ts-rs.workspace = true
 
 # Query types are serialised to JSON for the HTTP layer — pulled in
 # here so each query module can derive Serialize/Deserialize on its

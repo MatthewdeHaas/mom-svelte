@@ -29,6 +29,7 @@ use db::queries::{
 };
 use domain::{DomainError, Role};
 use serde::Deserialize;
+use ts_rs::TS;
 use uuid::Uuid;
 
 use crate::{auth::AuthCtx, error::ApiError, state::AppState};
@@ -103,7 +104,8 @@ pub struct GetByIdsQuery {
 
 /// `POST /api/recipes/:id/ingredients/:ingredient_id` — body carries
 /// amount + unit (ingredient_id is in the path).
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, TS)]
+#[ts(export)]
 pub struct AddIngredientBody {
     pub amount: f64,
     pub unit: String,
@@ -112,7 +114,8 @@ pub struct AddIngredientBody {
 /// `PUT /api/recipes/:id/ingredients` — full-replace. Keep the JSON
 /// field name `ingredient` so the TS dispatcher can pass the exact
 /// shape the SQL path accepts.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, TS)]
+#[ts(export)]
 pub struct SetIngredientsBody {
     pub ingredient: Vec<IngredientLine>,
 }

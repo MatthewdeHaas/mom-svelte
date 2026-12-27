@@ -235,6 +235,7 @@ restart the web service.
 - **Rust API:** `scripts/rust.sh`, which runs `cargo run` in the devShell.
   It listens on `:8080`.
 - **SvelteKit:** `pnpm dev` on `:5173`.
+- **TypeScript types:** `pnpm types:gen` regenerates `src/lib/generated` from the Rust structs (ts-rs). `pnpm types:check` fails if the checked-in output is stale. `cargo test --workspace` also rewrites that directory, so commit the result.
 - **Orchestration:** `scripts/up.sh` starts Postgres, runs migrations, seeds
   the admin, and starts the API. `scripts/down.sh` stops the API and
   Postgres. Both have `--help`.
@@ -274,6 +275,7 @@ Newest first. Commit and PR numbers are where the change landed.
 
 | Decision | Why | Consequence |
 |---|---|---|
+| TypeScript wire types generated from Rust with ts-rs (`src/lib/generated`) | Hand-written `types.ts` drifted from the Rust structs; a rename compiled and failed only at runtime. ts-rs derives from the structs themselves, so no separate spec or endpoint annotations are needed. | `pnpm types:gen` and `pnpm types:check`. Orders and recipes first; `types.ts` narrows enums and keeps `Date` app-side. |
 | Local Postgres runs from the flake (`pg-dev`), no Docker for local dev (#29) | One toolchain for everything; the Docker dependency was the last one. | `.nix-pg/` holds state. Reset with `pg-dev reset`. |
 | Admin management in the app; no CLI for admin creation (#27) | Prod admin changes shouldn't need a Railway CLI or database credentials on a laptop. | `/admin/team` and `/api/admins`. The last admin can't be removed. |
 | Admin seeding moves to Rust with Better Auth's hash format (#26) | Removes the Node seed, which skipped the password policy and needed `$env`. | `seed_admin.rs` must stay byte-compatible with Better Auth. Tests cover this. |

@@ -24,6 +24,12 @@ axum = { version = "0.7", features = ["macros", "multipart"] }
 tower = "0.5"
 tower-http = { version = "0.6", features = ["trace", "request-id", "util"] }
 
+# TypeScript bindings for the SvelteKit side. chrono and uuid need
+# their impls to map DateTime/NaiveDate/Uuid to strings. no-serde-warnings
+# silences ts-rs noise on `deserialize_with` (UpdateRecipeData overrides its
+# TS type explicitly); the warning would otherwise fail clippy -D warnings.
+ts-rs = { version = "12", features = ["chrono-impl", "uuid-impl", "no-serde-warnings"] }
+
 # Serde + validation
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

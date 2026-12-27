@@ -5,3 +5,7 @@
 # (`cargo sqlx prepare --workspace`).
 [env]
 SQLX_OFFLINE = "true"
+
+# ts-rs writes generated TypeScript into the SvelteKit tree. Relative to
+# this crate root (the parent of .cargo/). Regenerate with `pnpm types:gen`.
+TS_RS_EXPORT_DIR = { value = "../src/lib/generated", relative = true }

@@ -39,6 +39,7 @@ unicode-normalization = "0.1"
 # Types
 uuid.workspace = true
 chrono.workspace = true
+ts-rs.workspace = true
 
 # Logging
 tracing.workspace = true
