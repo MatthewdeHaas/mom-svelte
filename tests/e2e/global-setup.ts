@@ -234,13 +234,14 @@ export default async function globalSetup() {
       [recipeId, ingredientId]
     );
 
-    // 1 order: amount=3, frozen=false, chilled=true, meal_category='lunch'
-    // total shopping list contribution: 2 kg × 3 = 6 kg
+    // 1 order: amount=3, portion_size=2000 g, frozen=false, chilled=true
+    // The recipe's only mass ingredient is 2 kg, so the batch is 2 kg and the
+    // order produces 2000 g × 3 = 6 kg of it: shopping list = 6 kg.
     await pool.query(
       `INSERT INTO "order" (id, company_id, recipe_id, created_by, order_source, status,
-         meal_category, amount, serving_date, shipment_date, frozen, chilled)
+         meal_category, amount, portion_size, serving_date, shipment_date, frozen, chilled)
        VALUES ($1, $2, $3, $4, 'admin_manual', 'confirmed',
-         'lunch', 3, $5, $5, false, true)`,
+         'lunch', 3, 2000, $5, $5, false, true)`,
       [randomUUID(), companyId, recipeId, adminId, E2E_EXPORT_DATE]
     );
 
