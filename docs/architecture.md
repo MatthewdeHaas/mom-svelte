@@ -11,7 +11,7 @@ Related specs:
 - `docs/auth.md` — end-user login, roles, admin management.
 - `docs/internal-auth.md` — the HMAC protocol between SvelteKit and Rust.
 - `docs/excel-import.md` — the spreadsheet import pipeline.
-- `docs/todo/` — open cleanup and backlog items.
+- `docs/TODO.md` — open application-level cleanup, in priority order.
 
 ---
 
