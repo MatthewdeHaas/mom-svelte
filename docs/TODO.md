@@ -6,17 +6,7 @@ elsewhere.
 
 ## Open
 
-### 3. Extract components from long pages, when touching them
-
-Pages over 500 lines:
-
-- `src/routes/admin/menus/[id]/+page.svelte` (807)
-- `src/routes/admin/companies/[id]/+page.svelte` (701)
-- `src/routes/admin/recipes/new/+page.svelte` (696)
-- `src/routes/admin/orders/+page.svelte` (690)
-
-Extract a component only when a change already touches that section. No
-standalone sweep.
+_No open items._
 
 ## Done
 
@@ -40,6 +30,7 @@ when the conversion moves.
 
 ## Dropped
 
+- **Extract components from long pages (old §3).** Dropped by decision. The four pages over 500 lines stay as they are. Revisit only if a page becomes hard to change.
 - **Remove `src/lib/server/db`.** The pool is used by Better Auth and by the
   health probes. The original item also had the wrong path.
 - **Admin email and password as Railway variables.** Superseded: admins are
