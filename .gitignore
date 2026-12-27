@@ -76,3 +76,5 @@ data/
 
 # Local Postgres state managed by `pg-dev` (flake.nix)
 .nix-pg/
+
+.rust-api.pid
