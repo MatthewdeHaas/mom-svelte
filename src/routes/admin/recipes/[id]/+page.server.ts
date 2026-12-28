@@ -26,7 +26,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
   const usedIds = new Set(recipe.ingredients?.map((i: { ingredient_id: string }) => i.ingredient_id) ?? []);
   const availableIngredients = ingredients.filter(i => !usedIds.has(i.id));
 
-  return { recipe, availableIngredients };
+  return { recipe, availableIngredients, breadcrumb: recipe.name };
 };
 
 export const actions: Actions = {

@@ -2,6 +2,17 @@
   import type { LayoutData } from './$types';
   import type { Snippet } from 'svelte';
   import { page } from '$app/stores';
+
+  // Detail pages return a `breadcrumb` label (the name of the item). List pages
+  // fall back to the last URL segment. A UUID is never shown.
+  const UUID_PREFIX = /^[0-9a-f]{8}-[0-9a-f]{4}-/i;
+  const crumbLabel = $derived.by(() => {
+    const fromData = ($page.data as { breadcrumb?: string }).breadcrumb;
+    if (fromData) return fromData;
+    const last = $page.url.pathname.split('/').filter(Boolean).at(-1) ?? '';
+    if (UUID_PREFIX.test(last)) return 'Details';
+    return last.replace(/-/g, ' ');
+  });
   import { goto } from '$app/navigation';
   import { Separator } from '$lib/components/ui/separator';
   import { Badge } from '$lib/components/ui/badge';
@@ -489,7 +500,7 @@
         {#if $page.url.pathname !== '/admin/dashboard'}
           <span class="breadcrumb-sep"><ChevronRight /></span>
           <span class="breadcrumb-current">
-            {$page.url.pathname.split('/').filter(Boolean).at(-1)?.replace(/-/g, ' ')}
+            {crumbLabel}
           </span>
         {/if}
       </div>

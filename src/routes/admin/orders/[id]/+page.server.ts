@@ -15,7 +15,10 @@ export const load: PageServerLoad = async ({ params, locals }) => {
   const caller = callerFromLocals(locals);
   const order = await getOrderById(params.id, caller);
   if (!order) error(404, 'Order not found');
-  return { order };
+  return {
+    order,
+    breadcrumb: `${order.recipe?.name ?? 'Order'} · ${order.company.name}`,
+  };
 };
 
 export const actions: Actions = {
