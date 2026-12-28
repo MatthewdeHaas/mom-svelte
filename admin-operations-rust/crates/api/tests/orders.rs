@@ -1262,3 +1262,102 @@ fn _ref_types() {
     };
     let _ = UpdateOrderData::default();
 }
+
+// ---------------------------------------------------------------------------
+// POST /api/orders/:id/status — free-form, admin-only status set.
+// ---------------------------------------------------------------------------
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn set_status_moves_fulfilled_back_to_pending(pool: PgPool) {
+    let order = seed_order(&pool, "status-free-back").await;
+    orders::confirm(&pool, order.id).await.unwrap().unwrap();
+    orders::fulfill(&pool, order.id).await.unwrap().unwrap();
+    let user = seed_user(&pool).await;
+    let server = spawn_server(pool).await;
+
+    let res = post_admin(
+        &server,
+        &user.id,
+        &format!("/api/orders/{}/status", order.id),
+        &json!({ "status": "pending" }),
+    )
+    .await;
+    let row: OrderRow = decode_ok(res).await;
+    assert_eq!(row.status, "pending");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn set_status_accepts_every_status_from_every_state(pool: PgPool) {
+    let order = seed_order(&pool, "status-free-all").await;
+    let user = seed_user(&pool).await;
+    let server = spawn_server(pool).await;
+
+    for target in [
+        "fulfilled",
+        "cancelled",
+        "confirmed",
+        "pending",
+        "fulfilled",
+    ] {
+        let res = post_admin(
+            &server,
+            &user.id,
+            &format!("/api/orders/{}/status", order.id),
+            &json!({ "status": target }),
+        )
+        .await;
+        let row: OrderRow = decode_ok(res).await;
+        assert_eq!(row.status, target);
+    }
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn set_status_rejects_unknown_status(pool: PgPool) {
+    let order = seed_order(&pool, "status-free-bad").await;
+    let user = seed_user(&pool).await;
+    let server = spawn_server(pool).await;
+
+    let res = post_admin(
+        &server,
+        &user.id,
+        &format!("/api/orders/{}/status", order.id),
+        &json!({ "status": "shipped" }),
+    )
+    .await;
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn set_status_is_404_for_unknown_order(pool: PgPool) {
+    let user = seed_user(&pool).await;
+    let server = spawn_server(pool).await;
+
+    let res = post_admin(
+        &server,
+        &user.id,
+        &format!("/api/orders/{}/status", Uuid::new_v4()),
+        &json!({ "status": "pending" }),
+    )
+    .await;
+    assert_eq!(res.status(), StatusCode::NOT_FOUND);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn set_status_is_forbidden_for_clients(pool: PgPool) {
+    let cid = seed_company(&pool, "status-client-co").await;
+    let order = seed_order(&pool, "status-client-order").await;
+    let user = seed_user(&pool).await;
+    let server = spawn_server(pool).await;
+
+    let mut req = Client::new()
+        .post(format!(
+            "{}/api/orders/{}/status",
+            server.base_url, order.id
+        ))
+        .json(&json!({ "status": "fulfilled" }));
+    for (k, v) in signed_headers(&user.id, "client", &cid.to_string()) {
+        req = req.header(k, v);
+    }
+    let res = req.send().await.expect("POST client");
+    assert_eq!(res.status(), StatusCode::FORBIDDEN);
+}

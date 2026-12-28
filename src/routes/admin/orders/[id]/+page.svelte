@@ -17,9 +17,7 @@
     data.order.status === 'fulfilled' || data.order.status === 'cancelled'
   );
 
-  const canConfirm  = $derived(data.order.status === 'pending');
-  const canFulfill  = $derived(data.order.status === 'confirmed');
-  const canCancel   = $derived(['pending', 'confirmed'].includes(data.order.status));
+  const STATUSES = ['pending', 'confirmed', 'fulfilled', 'cancelled'] as const;
 
   // Frozen/chilled are mutually exclusive — manage as a single selection
   let tempMode = $state('none');
@@ -183,36 +181,24 @@
   .transitions-header { padding: 14px 18px 12px; border-bottom: 1px solid var(--motm-border); }
   .transitions-body { padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; }
 
-  .transition-btn {
-    width: 100%;
-    padding: 10px 16px;
-    border-radius: 8px;
-    font-size: 13.5px;
-    font-weight: 500;
-    font-family: inherit;
-    cursor: pointer;
-    border: none;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    transition: background 120ms, opacity 120ms;
-    text-align: left;
-  }
-  .transition-btn .arrow { opacity: 0.6; font-size: 14px; }
-  .btn-confirm { background: #DBEAFE; color: #1D6A8F; }
-  .btn-confirm:hover { background: #BFDBFE; }
-  .btn-fulfill { background: #D1FAE5; color: #1F6648; }
-  .btn-fulfill:hover { background: #A7F3D0; }
-  .btn-cancel { background: #FCEBEB; color: #A32D2D; }
-  .btn-cancel:hover { background: #FEE2E2; }
-  .transition-btn:disabled { opacity: 0.35; cursor: not-allowed; }
 
-  .terminal-notice {
-    padding: 14px 18px;
-    font-size: 13px;
-    color: var(--motm-text-muted);
-    line-height: 1.5;
+  .status-picker { display: flex; flex-wrap: wrap; gap: 6px; }
+  .status-picker form { margin: 0; }
+  .status-option {
+    padding: 6px 12px;
+    border: 1px solid var(--motm-border);
+    border-radius: 6px;
+    background: #fff;
+    color: var(--motm-text);
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    font-family: inherit;
   }
+  .status-option:hover:not(:disabled) { border-color: var(--motm-pink); }
+  .status-option.current { font-weight: 700; border-color: var(--motm-text); }
+  .status-option:disabled { cursor: default; }
+  .status-hint { margin-top: 8px; font-size: 12px; color: var(--motm-text-muted); }
 
   /* Source badge */
   .source-chip {
@@ -283,22 +269,10 @@
     Order updated
   </div>
 {/if}
-{#if form?.action === 'confirm' && form?.success}
+{#if form?.action === 'setStatus' && form?.success}
   <div class="strip strip-info">
     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6 9 17l-5-5"/></svg>
-    Order confirmed
-  </div>
-{/if}
-{#if form?.action === 'fulfill' && form?.success}
-  <div class="strip strip-success">
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6 9 17l-5-5"/></svg>
-    Order fulfilled
-  </div>
-{/if}
-{#if form?.action === 'cancel' && form?.success}
-  <div class="strip strip-warning">
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6 9 17l-5-5"/></svg>
-    Order cancelled
+    Status set to {statusConfig[form.status as keyof typeof statusConfig].label}
   </div>
 {/if}
 
@@ -527,40 +501,25 @@
         </p>
       </div>
 
-      {#if isTerminal}
-        <p class="terminal-notice">
-          This order is <strong>{data.order.status}</strong> — no further status changes are possible.
-        </p>
-      {:else}
-        <div class="transitions-body">
-          {#if canConfirm}
-            <form method="POST" action="?/confirm" use:enhance>
-              <button type="submit" class="transition-btn btn-confirm">
-                <span>Confirm order</span>
-                <span class="arrow">→</span>
+      <div class="transitions-body">
+        <div class="status-picker">
+          {#each STATUSES as s (s)}
+            <form method="POST" action="?/setStatus" use:enhance>
+              <input type="hidden" name="target_status" value={s} />
+              <button
+                type="submit"
+                class="status-option status-{s}"
+                class:current={data.order.status === s}
+                aria-pressed={data.order.status === s}
+                disabled={data.order.status === s}
+              >
+                {statusConfig[s].label}
               </button>
             </form>
-          {/if}
-
-          {#if canFulfill}
-            <form method="POST" action="?/fulfill" use:enhance>
-              <button type="submit" class="transition-btn btn-fulfill">
-                <span>Mark as fulfilled</span>
-                <span class="arrow">→</span>
-              </button>
-            </form>
-          {/if}
-
-          {#if canCancel}
-            <form method="POST" action="?/cancel" use:enhance>
-              <button type="submit" class="transition-btn btn-cancel">
-                <span>Cancel order</span>
-                <span class="arrow">→</span>
-              </button>
-            </form>
-          {/if}
+          {/each}
         </div>
-      {/if}
+        <p class="status-hint">Set any status at any time. Changing the status never removes the order.</p>
+      </div>
     </div>
 
     <!-- Lifecycle reminder -->
@@ -568,7 +527,7 @@
       <p style="font-weight: 600; color: var(--motm-text); margin-bottom: 6px; font-size: 12.5px;">Status lifecycle</p>
       <p>Pending → Confirmed → Fulfilled</p>
       <p>Pending or Confirmed → Cancelled</p>
-      <p style="margin-top: 6px;">Fulfilled and cancelled orders are final.</p>
+      <p style="margin-top: 6px;">Any status can be set from any state. Confirmed and cancelled are kept on the order.</p>
     </div>
   </div>
 </div>

@@ -790,6 +790,47 @@ pub async fn cancel(pool: &PgPool, id: Uuid) -> Result<Option<OrderRow>, sqlx::E
     .await
 }
 
+/// Free-form status set for one order: any status to any status. The
+/// caller validates `status` (the API does). Returns `None` if the order
+/// doesn't exist. Use this for admin corrections; the `confirm`, `fulfill`
+/// and `cancel` guards above remain for the one-step actions.
+pub async fn set_status(
+    pool: &PgPool,
+    id: Uuid,
+    status: &str,
+) -> Result<Option<OrderRow>, sqlx::Error> {
+    sqlx::query_as!(
+        OrderRow,
+        r#"
+        UPDATE "order"
+        SET status = $2
+        WHERE id = $1
+        RETURNING
+            id                    AS "id!: Uuid",
+            company_id            AS "company_id!: Uuid",
+            recipe_id             AS "recipe_id?: Uuid",
+            created_by            AS "created_by?",
+            order_source          AS "order_source!",
+            status                AS "status!",
+            meal_category         AS "meal_category?",
+            amount::float8        AS "amount!: f64",
+            portion_size::float8  AS "portion_size?: f64",
+            day                   AS "day?: i32",
+            serving_date          AS "serving_date!: NaiveDate",
+            shipment_date         AS "shipment_date!: NaiveDate",
+            frozen                AS "frozen!",
+            chilled               AS "chilled!",
+            recurring             AS "recurring!",
+            client                AS "client?",
+            created_at            AS "created_at!: DateTime<Utc>"
+        "#,
+        id,
+        status,
+    )
+    .fetch_optional(pool)
+    .await
+}
+
 /// `setOrdersStatusBatch` — unconditional multi-id status set. The
 /// transition guards above don't apply here (admin-only; moves the
 /// batch to whatever target the caller picked). Status enum validation
