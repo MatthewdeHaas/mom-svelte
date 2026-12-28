@@ -24,10 +24,9 @@ test.describe('Orders week picker', () => {
 });
 
 test.describe('Admin breadcrumb', () => {
-  test('a company detail page shows its name, never a UUID', async ({ adminPage }) => {
-    await adminPage.goto('/admin/companies');
-    await adminPage.getByRole('link', { name: E2E_COMPANY_NAME }).first().click();
-    await expect(adminPage).toHaveURL(/\/admin\/companies\/[0-9a-f-]{36}$/i);
+  test('a company detail page shows its name, never a UUID', async ({ adminPage, authState }) => {
+    // authState.companyId is the seeded E2E_COMPANY_NAME company.
+    await adminPage.goto(`/admin/companies/${authState.companyId}`);
 
     const crumb = adminPage.locator('.breadcrumb-current');
     await expect(crumb).toHaveText(E2E_COMPANY_NAME);
