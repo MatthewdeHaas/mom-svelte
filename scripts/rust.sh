@@ -20,6 +20,8 @@
 #   --seed-admin   Run `api seed-admin` and exit. Reads ADMIN_EMAILS and
 #                  ADMIN_INITIAL_PASSWORD from the environment.
 #   --reset-password  With --seed-admin: change an existing password.
+#   --seed-snapshot PATH  Run `api seed-snapshot --snapshot PATH` and exit.
+#                  Loads the production snapshot. Used by up.sh.
 #   -h | --help    Print this header.
 
 set -euo pipefail
@@ -28,12 +30,14 @@ BACKGROUND=false
 MIGRATE=false
 SEED_ADMIN=false
 RESET_PASSWORD=false
+SEED_SNAPSHOT=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --background) BACKGROUND=true; shift ;;
     --migrate)    MIGRATE=true; shift ;;
     --seed-admin) SEED_ADMIN=true; shift ;;
     --reset-password) RESET_PASSWORD=true; shift ;;
+    --seed-snapshot)  SEED_SNAPSHOT="${2:?--seed-snapshot needs a path}"; shift 2 ;;
     -h|--help)
       sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
       exit 0
@@ -73,6 +77,10 @@ if [ "$SEED_ADMIN" = true ]; then
   extra=""
   [ "$RESET_PASSWORD" = true ] && extra="--reset-password"
   exec nix develop "$REPO_ROOT#default" --command bash -c "cd '$RUST_DIR' && cargo run --release -p api -- seed-admin $extra"
+fi
+
+if [ -n "$SEED_SNAPSHOT" ]; then
+  exec nix develop "$REPO_ROOT#default" --command bash -c "cd '$RUST_DIR' && cargo run --release -p api -- seed-snapshot --snapshot '$SEED_SNAPSHOT'"
 fi
 
 if [ "$BACKGROUND" = true ]; then

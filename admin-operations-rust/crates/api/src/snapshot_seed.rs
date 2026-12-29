@@ -1,7 +1,7 @@
-//! `api seed-legacy` — load the legacy Flask app's SQLite snapshot into this
+//! `api seed-snapshot` — load a SQLite snapshot of the production database into this
 //! database. One-off tool for the initial production seed. It never runs at
 //! startup. The mapping decisions are written up in
-//! `docs/migration/legacy-seed.md`; read that before changing behaviour.
+//! `docs/migration/snapshot-seed.md`; read that before changing behaviour.
 //!
 //! The run is all-or-nothing: every insert happens in one transaction, and
 //! `dry_run` rolls it back after counting. It refuses to run if the target
@@ -31,17 +31,17 @@ pub struct Report {
 }
 
 /// Everything read from the snapshot, untouched.
-struct Legacy {
+struct Snapshot {
     companies: Vec<(i64, String)>,
     recipes: Vec<(i64, String)>,
     ingredients: Vec<(i64, String)>,
     lines: Vec<(i64, i64, f64, String)>,
     week_ids: HashSet<i64>,
-    orders: Vec<LegacyOrder>,
+    orders: Vec<SnapshotOrder>,
 }
 
 #[derive(sqlx::FromRow)]
-struct LegacyOrder {
+struct SnapshotOrder {
     id: i64,
     week_id: Option<i64>,
     company_id: Option<i64>,
@@ -90,8 +90,8 @@ struct NewOrder {
 }
 
 pub async fn run(pool: &PgPool, sqlite_path: &Path, dry_run: bool) -> Result<Report> {
-    let legacy = read_legacy(sqlite_path).await?;
-    let plan = build_plan(&legacy)?;
+    let snapshot = read_snapshot(sqlite_path).await?;
+    let plan = build_plan(&snapshot)?;
     preflight(pool).await?;
 
     let mut tx = pool.begin().await?;
@@ -105,13 +105,13 @@ pub async fn run(pool: &PgPool, sqlite_path: &Path, dry_run: bool) -> Result<Rep
     Ok(report)
 }
 
-async fn read_legacy(path: &Path) -> Result<Legacy> {
+async fn read_snapshot(path: &Path) -> Result<Snapshot> {
     let mut db: SqliteConnection = SqliteConnectOptions::new()
         .filename(path)
         .read_only(true)
         .connect()
         .await
-        .with_context(|| format!("open legacy snapshot {}", path.display()))?;
+        .with_context(|| format!("open snapshot {}", path.display()))?;
 
     let companies: Vec<(i64, String)> = sqlx::query_as("SELECT id, name FROM company ORDER BY id")
         .fetch_all(&mut db)
@@ -135,7 +135,7 @@ async fn read_legacy(path: &Path) -> Result<Legacy> {
         .into_iter()
         .map(|(id,)| id)
         .collect();
-    let orders: Vec<LegacyOrder> = sqlx::query_as(
+    let orders: Vec<SnapshotOrder> = sqlx::query_as(
         "SELECT id, week_id, company_id, recipe_id, \
                 CAST(serving_date AS TEXT) AS serving_date, \
                 CAST(shipment_date AS TEXT) AS shipment_date, \
@@ -151,7 +151,7 @@ async fn read_legacy(path: &Path) -> Result<Legacy> {
     .fetch_all(&mut db)
     .await?;
 
-    Ok(Legacy {
+    Ok(Snapshot {
         companies,
         recipes,
         ingredients,
@@ -161,43 +161,43 @@ async fn read_legacy(path: &Path) -> Result<Legacy> {
     })
 }
 
-/// Pure mapping: legacy rows in, target rows out. Every judgement call that
+/// Pure mapping: snapshot rows in, target rows out. Every judgement call that
 /// changes a value or drops a row pushes a note.
-fn build_plan(legacy: &Legacy) -> Result<Plan> {
+fn build_plan(snapshot: &Snapshot) -> Result<Plan> {
     let mut notes = Vec::new();
 
     // Orders that point at a week the snapshot still has. Used to score
-    // which legacy recipe id to keep when names collide.
-    let live_orders: Vec<&LegacyOrder> = legacy
+    // which snapshot recipe id to keep when names collide.
+    let live_orders: Vec<&SnapshotOrder> = snapshot
         .orders
         .iter()
-        .filter(|o| o.week_id.is_some_and(|w| legacy.week_ids.contains(&w)))
+        .filter(|o| o.week_id.is_some_and(|w| snapshot.week_ids.contains(&w)))
         .collect();
     let order_refs = count_by(live_orders.iter().filter_map(|o| o.recipe_id));
-    let line_refs = count_by(legacy.lines.iter().map(|l| l.0));
+    let line_refs = count_by(snapshot.lines.iter().map(|l| l.0));
 
     // Companies: keep every row, trimmed.
     let mut company_uuid: HashMap<i64, Uuid> = HashMap::new();
     let mut companies = Vec::new();
-    for (id, raw) in &legacy.companies {
+    for (id, raw) in &snapshot.companies {
         let name = trimmed(raw, &mut notes, "company", *id);
         let u = Uuid::new_v4();
         company_uuid.insert(*id, u);
         companies.push((u, name));
     }
 
-    // Recipes: group by trimmed name. Legacy has twins that differ only by
+    // Recipes: group by trimmed name. Snapshot has twins that differ only by
     // whitespace (e.g. "apple" and "apple "). The name is unique here, so one
-    // legacy id wins: the one with most live orders, then most lines, then a
+    // snapshot id wins: the one with most live orders, then most lines, then a
     // clean name, then lowest id.
-    let recipe_name: HashMap<i64, &str> = legacy
+    let recipe_name: HashMap<i64, &str> = snapshot
         .recipes
         .iter()
         .map(|(id, n)| (*id, n.as_str()))
         .collect();
     let mut recipe_key: HashMap<i64, String> = HashMap::new();
     let mut groups: BTreeMap<String, Vec<i64>> = BTreeMap::new();
-    for (id, raw) in &legacy.recipes {
+    for (id, raw) in &snapshot.recipes {
         let key = raw.trim();
         if key.is_empty() {
             notes.push(format!("recipe {id}: empty name, skipped"));
@@ -225,7 +225,7 @@ fn build_plan(legacy: &Legacy) -> Result<Plan> {
         if ids.len() > 1 {
             let merged: Vec<i64> = ids.iter().copied().filter(|i| *i != canon).collect();
             notes.push(format!(
-                "recipe {key:?}: legacy ids {ids:?} share this name; kept {canon}, merged {merged:?}"
+                "recipe {key:?}: snapshot ids {ids:?} share this name; kept {canon}, merged {merged:?}"
             ));
         }
         let u = Uuid::new_v4();
@@ -238,7 +238,7 @@ fn build_plan(legacy: &Legacy) -> Result<Plan> {
     let mut ingredient_key: HashMap<i64, String> = HashMap::new();
     let mut ingredient_uuid: HashMap<String, Uuid> = HashMap::new();
     let mut ingredients = Vec::new();
-    for (id, raw) in &legacy.ingredients {
+    for (id, raw) in &snapshot.ingredients {
         let key = raw.trim();
         if key.is_empty() {
             notes.push(format!("ingredient {id}: empty name, skipped"));
@@ -246,7 +246,7 @@ fn build_plan(legacy: &Legacy) -> Result<Plan> {
         }
         if ingredient_uuid.contains_key(key) {
             notes.push(format!(
-                "ingredient {key:?}: legacy id {id} merged into existing name"
+                "ingredient {key:?}: snapshot id {id} merged into existing name"
             ));
         } else {
             let u = Uuid::new_v4();
@@ -264,7 +264,7 @@ fn build_plan(legacy: &Legacy) -> Result<Plan> {
             .and_then(|k| canonical_recipe.get(k))
             .is_some_and(|c| *c == rid)
     };
-    let mut ordered_lines: Vec<&(i64, i64, f64, String)> = legacy.lines.iter().collect();
+    let mut ordered_lines: Vec<&(i64, i64, f64, String)> = snapshot.lines.iter().collect();
     ordered_lines.sort_by_key(|l| !is_canon(l.0));
 
     let mut lines: Vec<Line> = Vec::new();
@@ -320,8 +320,8 @@ fn build_plan(legacy: &Legacy) -> Result<Plan> {
     let mut changed_meals: HashSet<String> = HashSet::new();
     let mut orders = Vec::new();
     let mut rounded_portions = 0usize;
-    for o in &legacy.orders {
-        if !o.week_id.is_some_and(|w| legacy.week_ids.contains(&w)) {
+    for o in &snapshot.orders {
+        if !o.week_id.is_some_and(|w| snapshot.week_ids.contains(&w)) {
             orphan_week += 1;
             continue;
         }
