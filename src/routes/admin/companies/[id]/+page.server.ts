@@ -62,7 +62,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 
   if (!company) error(404, 'Company not found');
 
-  return { company, persons, orders, invites, users };
+  return { company, persons, orders, invites, users, breadcrumb: company.name };
 };
 
 export const actions: Actions = {
