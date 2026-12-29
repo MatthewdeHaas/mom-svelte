@@ -22,7 +22,9 @@
 //! Error mapping — both `ExportError` and `PdfError` are internal
 //! build / DB failures; neither leaks structured validation state
 //! worth translating. Both funnel through `ApiError::Internal` →
-//! 500 with a short "export failed" body + tracing log.
+//! 500 with a short "export failed" body + tracing log. `ExportError::Incomplete`
+//! is the exception: it is bad data the operator can fix, so it returns 400
+//! with the message.
 
 use std::io::{Cursor, Write};
 
@@ -77,7 +79,13 @@ pub struct PackingSlipsQuery {
 // tracing.
 // ---------------------------------------------------------------
 
+/// `Incomplete` is bad data the operator can fix (a recipe with no
+/// ingredients, an order with no portion). It goes back as a 400 with the
+/// message. Everything else is a real failure and stays a masked 500.
 fn map_export_err(e: ExportError) -> ApiError {
+    if let ExportError::Incomplete(msg) = e {
+        return ApiError::Domain(DomainError::Validation(msg));
+    }
     tracing::error!(error = ?e, "excel export failed");
     ApiError::Internal(anyhow::anyhow!("export failed"))
 }

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { fade } from 'svelte/transition';
+  let { data } = $props();
   import { Calendar } from '$lib/components/ui/calendar/index.js';
   import * as Popover from '$lib/components/ui/popover/index.js';
   import { parseDate } from '@internationalized/date';
@@ -442,6 +443,10 @@
   <h1 class="page-title">Exports</h1>
   <p class="page-sub">Download production and logistics documents</p>
 </div>
+
+{#if data.exportError}
+  <div class="error-box" transition:fade={{ duration: 150 }}>{data.exportError}</div>
+{/if}
 
 <div class="export-grid">
   {#each EXPORTS as exp, i}

@@ -1,4 +1,5 @@
 import { error } from '@sveltejs/kit';
+import { exportFailure } from '$lib/server/exports/upstream-error';
 import type { RequestHandler } from './$types';
 import { callerFromLocals, internalFetch } from '$lib/server/api-client';
 import { resolvePackingSlipsDate } from '$lib/server/exports/resolve-range';
@@ -20,7 +21,7 @@ import { resolvePackingSlipsDate } from '$lib/server/exports/resolve-range';
  * No `JSZip` import, no base64 decode, no single-vs-zip branching here —
  * the HTTP layer is just a pipe.
  */
-export const GET: RequestHandler = async ({ locals, url }) => {
+export const GET: RequestHandler = async ({ locals, url, request }) => {
 	if (locals.user?.role !== 'admin') throw error(403, 'Forbidden');
 
 	const date = resolvePackingSlipsDate(url);
@@ -32,8 +33,7 @@ export const GET: RequestHandler = async ({ locals, url }) => {
 		{ requestId: locals.requestId },
 	);
 	if (!upstream.ok) {
-		const body = await upstream.text().catch(() => 'export failed');
-		throw error(upstream.status, body);
+		return exportFailure(upstream, request);
 	}
 	return new Response(upstream.body, {
 		status: 200,
