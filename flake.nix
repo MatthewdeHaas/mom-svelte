@@ -322,12 +322,6 @@
             curl
           ]);
 
-          shellHook = ''
-            echo "Meals on the Move dev shell"
-            echo "Rust $(rustc --version | cut -d' ' -f2) 🦀"
-            echo "Node $(node --version) 🟢"
-            echo "sqlx-cli  $(sqlx --version 2>/dev/null | cut -d' ' -f2 || echo missing) 🗄️"
-          '';
         };
 
         # `nix flake check` builds every derivation listed here, not just evaluates it.
