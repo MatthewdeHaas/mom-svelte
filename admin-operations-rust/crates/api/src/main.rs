@@ -30,7 +30,7 @@ async fn main() -> anyhow::Result<()> {
         Some("seed-snapshot") => seed_snapshot_cmd().await,
         Some(other) => {
             eprintln!(
-                "unknown subcommand: {other}\nusage: api                       # serve\n       api migrate               # run migrations and exit\n       api seed-admin [--reset-password]\n       api seed-snapshot --snapshot <prod.db> [--dry-run]",
+                "unknown subcommand: {other}\nusage: api                       # serve\n       api migrate               # run migrations and exit\n       api seed-admin [--reset-password]\n       api seed-snapshot [--dry-run]",
             );
             std::process::exit(2);
         }
@@ -62,25 +62,15 @@ async fn seed_admin_cmd() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// `api seed-snapshot --snapshot <prod.db> [--dry-run]` — load a SQLite
-/// snapshot of the production database. Refuses to run on a database that
-/// already has data.
-/// `--dry-run` maps and inserts inside a transaction, then rolls back and
-/// prints the counts and notes. See `docs/migration/snapshot-seed.md`.
+/// `api seed-snapshot [--dry-run]` — load the production snapshot from the
+/// `snapshot` schema (see `docs/migration/snapshot-seed.md`). Refuses to run
+/// on a database that already has data. `--dry-run` maps and inserts inside a
+/// transaction, then rolls back and prints the counts and notes.
 async fn seed_snapshot_cmd() -> anyhow::Result<()> {
-    let args: Vec<String> = std::env::args().collect();
-    let sqlite = args
-        .iter()
-        .position(|a| a == "--snapshot")
-        .and_then(|i| args.get(i + 1))
-        .map(std::path::PathBuf::from)
-        .ok_or_else(|| {
-            anyhow::anyhow!("usage: api seed-snapshot --snapshot <prod.db> [--dry-run]")
-        })?;
-    let dry_run = args.iter().any(|a| a == "--dry-run");
+    let dry_run = std::env::args().any(|a| a == "--dry-run");
 
     let (_, pool) = init().await?;
-    let report = snapshot_seed::run(&pool, &sqlite, dry_run).await?;
+    let report = snapshot_seed::run(&pool, dry_run).await?;
     for note in &report.notes {
         tracing::info!(note = %note, "seed-snapshot");
     }

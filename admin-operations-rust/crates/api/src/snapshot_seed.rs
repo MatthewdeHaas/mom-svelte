@@ -1,4 +1,4 @@
-//! `api seed-snapshot` — load a SQLite snapshot of the production database into this
+//! `api seed-snapshot` — load the production snapshot into this
 //! database. One-off tool for the initial production seed. It never runs at
 //! startup. The mapping decisions are written up in
 //! `docs/migration/snapshot-seed.md`; read that before changing behaviour.
@@ -10,13 +10,12 @@
 use std::{
     cmp::Reverse,
     collections::{BTreeMap, HashMap, HashSet},
-    path::Path,
 };
 
 use anyhow::{anyhow, bail, Context, Result};
 use chrono::NaiveDate;
 use excel::meals::{canonicalize, CanonResult};
-use sqlx::{sqlite::SqliteConnectOptions, ConnectOptions, PgPool, Postgres, SqliteConnection};
+use sqlx::{PgPool, Postgres};
 use uuid::Uuid;
 
 #[derive(Debug, Default)]
@@ -89,13 +88,18 @@ struct NewOrder {
     client: Option<String>,
 }
 
-pub async fn run(pool: &PgPool, sqlite_path: &Path, dry_run: bool) -> Result<Report> {
-    let snapshot = read_snapshot(sqlite_path).await?;
+pub async fn run(pool: &PgPool, dry_run: bool) -> Result<Report> {
+    let snapshot = read_snapshot(pool).await?;
     let plan = build_plan(&snapshot)?;
     preflight(pool).await?;
 
     let mut tx = pool.begin().await?;
     insert_plan(&mut tx, &plan).await?;
+    // The staging copy is customer data. Drop it in the same transaction as
+    // the inserts, so a committed load leaves nothing behind.
+    sqlx::query("DROP SCHEMA snapshot CASCADE")
+        .execute(&mut *tx)
+        .await?;
     let report = plan.report();
     if dry_run {
         tx.rollback().await?;
@@ -105,50 +109,54 @@ pub async fn run(pool: &PgPool, sqlite_path: &Path, dry_run: bool) -> Result<Rep
     Ok(report)
 }
 
-async fn read_snapshot(path: &Path) -> Result<Snapshot> {
-    let mut db: SqliteConnection = SqliteConnectOptions::new()
-        .filename(path)
-        .read_only(true)
-        .connect()
-        .await
-        .with_context(|| format!("open snapshot {}", path.display()))?;
+/// Reads the staging schema `snapshot`, which `scripts/up.sh` (or the
+/// operator, for production) loads from the generated SQL file. See
+/// `docs/migration/snapshot-seed.md`.
+async fn read_snapshot(pool: &PgPool) -> Result<Snapshot> {
+    let loaded: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM information_schema.tables \
+         WHERE table_schema = 'snapshot' AND table_name = 'orders')",
+    )
+    .fetch_one(pool)
+    .await?;
+    if !loaded {
+        bail!(
+            "no snapshot schema in the database. Load the generated SQL file first: \
+             psql \"$DATABASE_URL\" -v ON_ERROR_STOP=1 -f <prod-snapshot.sql>"
+        );
+    }
 
-    let companies: Vec<(i64, String)> = sqlx::query_as("SELECT id, name FROM company ORDER BY id")
-        .fetch_all(&mut db)
-        .await?;
-    let recipes: Vec<(i64, String)> = sqlx::query_as("SELECT id, name FROM recipe ORDER BY id")
-        .fetch_all(&mut db)
-        .await?;
+    let companies: Vec<(i64, String)> =
+        sqlx::query_as("SELECT id, name FROM snapshot.company ORDER BY id")
+            .fetch_all(pool)
+            .await?;
+    let recipes: Vec<(i64, String)> =
+        sqlx::query_as("SELECT id, name FROM snapshot.recipe ORDER BY id")
+            .fetch_all(pool)
+            .await?;
     let ingredients: Vec<(i64, String)> =
-        sqlx::query_as("SELECT id, name FROM ingredient ORDER BY id")
-            .fetch_all(&mut db)
+        sqlx::query_as("SELECT id, name FROM snapshot.ingredient ORDER BY id")
+            .fetch_all(pool)
             .await?;
     let lines: Vec<(i64, i64, f64, String)> = sqlx::query_as(
-        "SELECT recipe_id, ingredient_id, CAST(amount AS REAL), CAST(unit AS TEXT) \
-         FROM recipe_ingredient ORDER BY recipe_id, ingredient_id",
+        "SELECT recipe_id, ingredient_id, amount, unit \
+         FROM snapshot.recipe_ingredient ORDER BY recipe_id, ingredient_id",
     )
-    .fetch_all(&mut db)
+    .fetch_all(pool)
     .await?;
-    let week_ids: HashSet<i64> = sqlx::query_as::<_, (i64,)>("SELECT id FROM week")
-        .fetch_all(&mut db)
+    let week_ids: HashSet<i64> = sqlx::query_as::<_, (i64,)>("SELECT id FROM snapshot.week")
+        .fetch_all(pool)
         .await?
         .into_iter()
         .map(|(id,)| id)
         .collect();
     let orders: Vec<SnapshotOrder> = sqlx::query_as(
-        "SELECT id, week_id, company_id, recipe_id, \
-                CAST(serving_date AS TEXT) AS serving_date, \
-                CAST(shipment_date AS TEXT) AS shipment_date, \
-                CAST(meal_type AS TEXT) AS meal_type, \
-                CAST(day AS INTEGER) AS day, \
-                CAST(quantity_ordered AS REAL) AS quantity_ordered, \
-                CAST(portion_multiplier AS REAL) AS portion_multiplier, \
-                CAST(client_note AS TEXT) AS client_note, \
-                CAST(frozen AS INTEGER) AS frozen, \
-                CAST(chilled AS INTEGER) AS chilled \
-         FROM orders ORDER BY id",
+        "SELECT id, week_id, company_id, recipe_id, serving_date, shipment_date, \
+                meal_type, day, quantity_ordered, portion_multiplier, client_note, \
+                frozen, chilled \
+         FROM snapshot.orders ORDER BY id",
     )
-    .fetch_all(&mut db)
+    .fetch_all(pool)
     .await?;
 
     Ok(Snapshot {

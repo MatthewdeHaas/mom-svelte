@@ -52,8 +52,7 @@ tracing-subscriber.workspace = true
 tracing-appender = "0.2"
 
 # DB (just for the pool type on AppState)
-# `sqlite` is only for `api seed-snapshot`, which reads the production snapshot.
-sqlx = { workspace = true, features = ["sqlite"] }
+sqlx.workspace = true
 
 # Auth: HMAC-SHA256 + nonce cache
 hmac.workspace = true

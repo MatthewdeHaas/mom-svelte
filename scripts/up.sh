@@ -39,9 +39,10 @@
 #   --workbook-seed
 #                 Seed companies and recipes from data/ (the old workbooks)
 #                 instead of the production snapshot.
-#   --snapshot-db PATH
-#                 Production snapshot (SQLite). Overrides SNAPSHOT_DB in .env.
-#                 Default seed: needs SNAPSHOT_DB. It runs only while the
+#   --snapshot-sql PATH
+#                 Production snapshot, a Postgres SQL file (see
+#                 docs/migration/snapshot-seed.md). Overrides SNAPSHOT_SQL in .env.
+#                 Default seed: needs SNAPSHOT_SQL. It runs only while the
 #                 database has no companies, so a plain re-run is a no-op.
 #   -h | --help   Show this help.
 #
@@ -57,7 +58,7 @@ FRESH=false
 FOLLOW=true
 NO_DATA=false
 WORKBOOK_SEED=false
-SNAPSHOT_DB_ARG=""
+SNAPSHOT_SQL_ARG=""
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -65,14 +66,14 @@ while [[ $# -gt 0 ]]; do
     --no-follow) FOLLOW=false; shift ;;
     --no-data)   NO_DATA=true; shift ;;
     --workbook-seed) WORKBOOK_SEED=true; shift ;;
-    --snapshot-db)   SNAPSHOT_DB_ARG="${2:?--snapshot-db needs a path}"; shift 2 ;;
+    --snapshot-sql)   SNAPSHOT_SQL_ARG="${2:?--snapshot-sql needs a path}"; shift 2 ;;
     -h|--help)
       sed -n '2,50p' "$0" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
     *)
       echo "Unknown flag: $1" >&2
-      echo "Usage: $0 [--fresh] [--no-follow] [--no-data] [--workbook-seed] [--snapshot-db PATH]" >&2
+      echo "Usage: $0 [--fresh] [--no-follow] [--no-data] [--workbook-seed] [--snapshot-sql PATH]" >&2
       exit 1
       ;;
   esac
@@ -109,11 +110,11 @@ if [ -f "$REPO_ROOT/.env" ]; then
 fi
 
 # Snapshot path: flag beats .env. Expand a leading ~ (.env values aren't shell-expanded).
-SNAPSHOT_DB="${SNAPSHOT_DB_ARG:-$(env_get SNAPSHOT_DB)}"
-SNAPSHOT_DB="${SNAPSHOT_DB/#\~/$HOME}"
+SNAPSHOT_SQL="${SNAPSHOT_SQL_ARG:-$(env_get SNAPSHOT_SQL)}"
+SNAPSHOT_SQL="${SNAPSHOT_SQL/#\~/$HOME}"
 if [ "$NO_DATA" = false ] && [ "$WORKBOOK_SEED" = false ]; then
-  [ -n "$SNAPSHOT_DB" ] || { echo "up.sh: no snapshot. Set SNAPSHOT_DB in .env or pass --snapshot-db PATH (or use --workbook-seed / --no-data)." >&2; exit 1; }
-  [ -f "$SNAPSHOT_DB" ] || { echo "up.sh: snapshot not found: $SNAPSHOT_DB" >&2; exit 1; }
+  [ -n "$SNAPSHOT_SQL" ] || { echo "up.sh: no snapshot. Set SNAPSHOT_SQL in .env or pass --snapshot-sql PATH (or use --workbook-seed / --no-data)." >&2; exit 1; }
+  [ -f "$SNAPSHOT_SQL" ] || { echo "up.sh: snapshot not found: $SNAPSHOT_SQL" >&2; exit 1; }
 fi
 
 if [ "$FRESH" = true ]; then
@@ -143,8 +144,9 @@ echo "Seeding admin (Rust: api seed-admin --reset-password)..."
 if [ "$NO_DATA" = false ] && [ "$WORKBOOK_SEED" = false ]; then
   companies="$(psql "$DATABASE_URL" -tAc 'select count(*) from company')"
   if [ "$companies" = "0" ]; then
-    echo "Seeding from production snapshot: $SNAPSHOT_DB"
-    "$REPO_ROOT/scripts/rust.sh" --seed-snapshot "$SNAPSHOT_DB"
+    echo "Loading production snapshot: $SNAPSHOT_SQL"
+    psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f "$SNAPSHOT_SQL"
+    "$REPO_ROOT/scripts/rust.sh" --seed-snapshot
   else
     echo "Database already has data; skipping snapshot seed (use --fresh to reload)."
   fi
