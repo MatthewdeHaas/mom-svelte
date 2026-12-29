@@ -3,10 +3,9 @@ import type { Actions, PageServerLoad } from './$types';
 import {
   getOrderById,
   updateOrder,
-  confirmOrder,
-  fulfillOrder,
-  cancelOrder,
+  setOrderStatus,
 } from '$lib/server/queries/_rust-dispatch';
+import type { OrderStatus } from '$lib/types';
 import { callerFromLocals } from '$lib/server/api-client';
 import { parseFormData } from '$lib/server/form';
 import { UpdateOrderSchema } from '$lib/server/schemas/order';
@@ -56,36 +55,18 @@ export const actions: Actions = {
     return { action: 'update', success: true };
   },
 
-  confirm: async ({ params, locals }) => {
-    const caller = callerFromLocals(locals);
-    const order = await getOrderById(params.id, caller);
-    if (!order) error(404, 'Order not found');
-    if (order.status !== 'pending') {
-      return fail(422, { action: 'confirm', error: 'Only pending orders can be confirmed' });
+  // Free-form: any status can be set from any state. Nothing is final.
+  setStatus: async ({ params, request, locals }) => {
+    const form = await request.formData();
+    const target = form.get('target_status');
+    const valid: OrderStatus[] = ['pending', 'confirmed', 'fulfilled', 'cancelled'];
+    if (typeof target !== 'string' || !valid.includes(target as OrderStatus)) {
+      return fail(400, { action: 'setStatus', error: 'Invalid status' });
     }
-    await confirmOrder(params.id, caller);
-    return { action: 'confirm', success: true };
-  },
 
-  fulfill: async ({ params, locals }) => {
     const caller = callerFromLocals(locals);
-    const order = await getOrderById(params.id, caller);
+    const order = await setOrderStatus(params.id, target as OrderStatus, caller);
     if (!order) error(404, 'Order not found');
-    if (order.status !== 'confirmed') {
-      return fail(422, { action: 'fulfill', error: 'Only confirmed orders can be fulfilled' });
-    }
-    await fulfillOrder(params.id, caller);
-    return { action: 'fulfill', success: true };
-  },
-
-  cancel: async ({ params, locals }) => {
-    const caller = callerFromLocals(locals);
-    const order = await getOrderById(params.id, caller);
-    if (!order) error(404, 'Order not found');
-    if (!['pending', 'confirmed'].includes(order.status)) {
-      return fail(422, { action: 'cancel', error: 'Only pending or confirmed orders can be cancelled' });
-    }
-    await cancelOrder(params.id, caller);
-    return { action: 'cancel', success: true };
+    return { action: 'setStatus', success: true, status: target };
   },
 };
