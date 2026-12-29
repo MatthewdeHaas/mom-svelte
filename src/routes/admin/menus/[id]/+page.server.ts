@@ -24,7 +24,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 
   if (!menu) error(404, 'Menu not found');
 
-  return { menu, slots, recipes };
+  return { menu, slots, recipes, breadcrumb: menu.name };
 };
 
 export const actions: Actions = {

@@ -5,6 +5,7 @@
   import { enhance } from '$app/forms';
   import { weekBoundsEST, todayEST } from '$lib/utils/dates';
   import Pagination from '$lib/components/Pagination.svelte';
+  import WeekFilter from '$lib/components/week-filter.svelte';
 
   const { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -81,6 +82,19 @@
     const currentPerPage = $page.url.searchParams.get('per_page');
     if (currentPerPage) params.set('per_page', currentPerPage);
     goto(`?${params.toString()}`, { replaceState: true });
+  }
+
+  // Week picker: sets the from/to pair for one date field to a Mon–Sun week.
+  function setWeek(field: 'serving' | 'shipment', from: string, to: string) {
+    filters[`${field}_from`] = from;
+    filters[`${field}_to`] = to;
+    applyFilters();
+  }
+
+  function clearWeek(field: 'serving' | 'shipment') {
+    filters[`${field}_from`] = '';
+    filters[`${field}_to`] = '';
+    applyFilters();
   }
 
   function debouncedApply() {
@@ -446,6 +460,12 @@
     <!-- Serving date range -->
     <div class="filter-group">
       <span class="filter-label">Serving date</span>
+      <WeekFilter
+        from={filters.serving_from}
+        to={filters.serving_to}
+        onPick={(f, t) => setWeek('serving', f, t)}
+        onClear={() => clearWeek('serving')}
+      />
       <div class="date-range">
         <div>
           <p class="date-range-label">From</p>
@@ -469,6 +489,12 @@
     <!-- Shipment date range -->
     <div class="filter-group">
       <span class="filter-label">Shipment date</span>
+      <WeekFilter
+        from={filters.shipment_from}
+        to={filters.shipment_to}
+        onPick={(f, t) => setWeek('shipment', f, t)}
+        onClear={() => clearWeek('shipment')}
+      />
       <div class="date-range">
         <div>
           <p class="date-range-label">From</p>

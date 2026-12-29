@@ -21,7 +21,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 
   if (!ingredient) error(404, 'Ingredient not found');
 
-  return { ingredient, allergens };
+  return { ingredient, allergens, breadcrumb: ingredient.name };
 };
 
 export const actions: Actions = {
