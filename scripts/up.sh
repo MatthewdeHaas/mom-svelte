@@ -35,13 +35,21 @@
 #                 all local data). A fresh db gets migrations + the
 #                 admin upsert.
 #   --no-follow   Don't tail the Rust API log; return the terminal
-#   --no-data     Skip seeding companies and recipes from data/
-#                 after the API binds :8080.
+#   --no-data     Skip every data seed.
+#   --workbook-seed
+#                 Seed companies and recipes from data/ (the old workbooks)
+#                 instead of the production snapshot.
+#   --snapshot-sql PATH
+#                 Production snapshot, a Postgres SQL file (see
+#                 docs/migration/snapshot-seed.md). Overrides SNAPSHOT_SQL in .env.
+#                 Default seed: needs SNAPSHOT_SQL. It runs only while the
+#                 database has no companies, so a plain re-run is a no-op.
 #   -h | --help   Show this help.
 #
 # Examples:
 #   ./scripts/up.sh                 # idempotent bring-up, tail Rust log
-#   ./scripts/up.sh --fresh         # wipe db, migrate, seed admin
+#   ./scripts/up.sh --fresh         # wipe db, migrate, seed admin + snapshot
+#   ./scripts/up.sh --fresh --workbook-seed   # same, but from data/ workbooks
 #   ./scripts/up.sh --no-follow     # bring up, return terminal
 
 set -euo pipefail
@@ -49,19 +57,23 @@ set -euo pipefail
 FRESH=false
 FOLLOW=true
 NO_DATA=false
+WORKBOOK_SEED=false
+SNAPSHOT_SQL_ARG=""
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --fresh)     FRESH=true;  shift ;;
     --no-follow) FOLLOW=false; shift ;;
     --no-data)   NO_DATA=true; shift ;;
+    --workbook-seed) WORKBOOK_SEED=true; shift ;;
+    --snapshot-sql)   SNAPSHOT_SQL_ARG="${2:?--snapshot-sql needs a path}"; shift 2 ;;
     -h|--help)
       sed -n '2,50p' "$0" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
     *)
       echo "Unknown flag: $1" >&2
-      echo "Usage: $0 [--fresh] [--no-follow] [--no-data]" >&2
+      echo "Usage: $0 [--fresh] [--no-follow] [--no-data] [--workbook-seed] [--snapshot-sql PATH]" >&2
       exit 1
       ;;
   esac
@@ -97,6 +109,14 @@ if [ -f "$REPO_ROOT/.env" ]; then
   export ADMIN_INITIAL_PASSWORD="$(env_get ADMIN_INITIAL_PASSWORD)"
 fi
 
+# Snapshot path: flag beats .env. Expand a leading ~ (.env values aren't shell-expanded).
+SNAPSHOT_SQL="${SNAPSHOT_SQL_ARG:-$(env_get SNAPSHOT_SQL)}"
+SNAPSHOT_SQL="${SNAPSHOT_SQL/#\~/$HOME}"
+if [ "$NO_DATA" = false ] && [ "$WORKBOOK_SEED" = false ]; then
+  [ -n "$SNAPSHOT_SQL" ] || { echo "up.sh: no snapshot. Set SNAPSHOT_SQL in .env or pass --snapshot-sql PATH (or use --workbook-seed / --no-data)." >&2; exit 1; }
+  [ -f "$SNAPSHOT_SQL" ] || { echo "up.sh: snapshot not found: $SNAPSHOT_SQL" >&2; exit 1; }
+fi
+
 if [ "$FRESH" = true ]; then
   echo "⚠️  --fresh: deleting the local Postgres cluster (pg-dev reset)..."
   pg-dev reset
@@ -117,6 +137,20 @@ echo "Seeding admin (Rust: api seed-admin --reset-password)..."
 # Dev-only: --reset-password re-applies ADMIN_INITIAL_PASSWORD on every start,
 # as the old Node seed did. Production runs must not pass it.
 "$REPO_ROOT/scripts/rust.sh" --seed-admin --reset-password
+
+# ── Production snapshot (direct to the DB; the API isn't needed) ────
+# Runs only while the database has no companies, so re-running up.sh
+# without --fresh doesn't fail on existing data.
+if [ "$NO_DATA" = false ] && [ "$WORKBOOK_SEED" = false ]; then
+  companies="$(psql "$DATABASE_URL" -tAc 'select count(*) from company')"
+  if [ "$companies" = "0" ]; then
+    echo "Loading production snapshot: $SNAPSHOT_SQL"
+    psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f "$SNAPSHOT_SQL"
+    "$REPO_ROOT/scripts/rust.sh" --seed-snapshot
+  else
+    echo "Database already has data; skipping snapshot seed (use --fresh to reload)."
+  fi
+fi
 
 # ── Rust API (host-side, backgrounded) ──────────────────────────────
 echo "Starting Rust API via nix develop (first run compiles — can take a few min)..."
@@ -145,15 +179,15 @@ until curl -sf -o /dev/null "http://localhost:8080/healthz" 2>/dev/null; do
   fi
 done
 
-# ── Data (companies + recipes from data/, via the running API) ─────
-# Skipped with --no-data, or when data/ is absent. See scripts/seed-data.sh.
-if [ "$NO_DATA" = true ]; then
-  echo "Skipping data seed (--no-data)."
-elif [ -d "$REPO_ROOT/data" ]; then
-  echo "Seeding companies and recipes from data/..."
-  "$REPO_ROOT/scripts/seed-data.sh"
-else
-  echo "No data/ directory; skipping data seed."
+# ── Workbook seed (companies + recipes from data/, via the running API) ─
+# Only with --workbook-seed. See scripts/seed-data.sh.
+if [ "$WORKBOOK_SEED" = true ] && [ "$NO_DATA" = false ]; then
+  if [ -d "$REPO_ROOT/data" ]; then
+    echo "Seeding companies and recipes from data/..."
+    "$REPO_ROOT/scripts/seed-data.sh"
+  else
+    echo "No data/ directory; skipping workbook seed."
+  fi
 fi
 
 echo ""
