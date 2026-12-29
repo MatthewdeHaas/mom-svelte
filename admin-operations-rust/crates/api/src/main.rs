@@ -10,7 +10,7 @@ use std::{net::SocketAddr, sync::Arc, time::Duration};
 use anyhow::Context;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt, EnvFilter};
 
-use api::{router, seed_admin, AppState};
+use api::{legacy_seed, router, seed_admin, AppState};
 
 /// Entry point. Dispatches on the first positional argument:
 ///
@@ -27,9 +27,10 @@ async fn main() -> anyhow::Result<()> {
         None => serve().await,
         Some("migrate") => migrate_only().await,
         Some("seed-admin") => seed_admin_cmd().await,
+        Some("seed-legacy") => seed_legacy_cmd().await,
         Some(other) => {
             eprintln!(
-                "unknown subcommand: {other}\nusage: api                       # serve\n       api migrate               # run migrations and exit\n       api seed-admin [--reset-password]",
+                "unknown subcommand: {other}\nusage: api                       # serve\n       api migrate               # run migrations and exit\n       api seed-admin [--reset-password]\n       api seed-legacy --sqlite <prod.db> [--dry-run]",
             );
             std::process::exit(2);
         }
@@ -58,6 +59,37 @@ async fn seed_admin_cmd() -> anyhow::Result<()> {
     };
     seed_admin::run(&pool, &opts).await?;
     tracing::info!("seed-admin complete");
+    Ok(())
+}
+
+/// `api seed-legacy --sqlite <prod.db> [--dry-run]` — load the legacy
+/// Flask snapshot. Refuses to run on a database that already has data.
+/// `--dry-run` maps and inserts inside a transaction, then rolls back and
+/// prints the counts and notes. See `docs/migration/legacy-seed.md`.
+async fn seed_legacy_cmd() -> anyhow::Result<()> {
+    let args: Vec<String> = std::env::args().collect();
+    let sqlite = args
+        .iter()
+        .position(|a| a == "--sqlite")
+        .and_then(|i| args.get(i + 1))
+        .map(std::path::PathBuf::from)
+        .ok_or_else(|| anyhow::anyhow!("usage: api seed-legacy --sqlite <prod.db> [--dry-run]"))?;
+    let dry_run = args.iter().any(|a| a == "--dry-run");
+
+    let (_, pool) = init().await?;
+    let report = legacy_seed::run(&pool, &sqlite, dry_run).await?;
+    for note in &report.notes {
+        tracing::info!(note = %note, "seed-legacy");
+    }
+    tracing::info!(
+        companies = report.companies,
+        recipes = report.recipes,
+        ingredients = report.ingredients,
+        recipe_ingredients = report.recipe_ingredients,
+        orders = report.orders,
+        dry_run,
+        "seed-legacy complete"
+    );
     Ok(())
 }
 

@@ -22,6 +22,7 @@ pub mod import;
 pub mod ingredients;
 pub mod insights;
 pub mod invites;
+pub mod legacy_seed;
 pub mod menus;
 pub mod orders;
 pub mod persons;
