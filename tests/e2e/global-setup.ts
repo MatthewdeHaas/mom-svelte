@@ -44,6 +44,11 @@ export const E2E_INVITE_TOKEN_USED = 'e2e-used-invite-token-000000000000000';
 // endpoint with ?shipment_date=2099-01-15 (week-of) will include it.
 export const E2E_EXPORT_DATE = '2099-01-15';
 export const E2E_RECIPE_NAME = '__e2e_test_recipe__';
+// A recipe with no ingredient lines, ordered on its own date so the shopping
+// list for E2E_EXPORT_DATE is unaffected. Regression fixture for the export
+// that must answer 400 with the recipe name, not 500.
+export const E2E_EMPTY_RECIPE_NAME = '__e2e_test_empty_recipe__';
+export const E2E_EMPTY_RECIPE_DATE = '2099-03-15';
 export const E2E_INGREDIENT_NAME = '__e2e_test_ingredient__';
 export const E2E_ALLERGEN_NAME = '__e2e_test_allergen__';
 
@@ -72,6 +77,7 @@ async function cleanup(pool: Pool) {
     [E2E_RECIPE_NAME]
   );
   await pool.query(`DELETE FROM recipe WHERE name = $1`, [E2E_RECIPE_NAME]);
+  await pool.query(`DELETE FROM recipe WHERE name = $1`, [E2E_EMPTY_RECIPE_NAME]);
   await pool.query(
     `DELETE FROM ingredient_allergen WHERE ingredient_id IN (SELECT id FROM ingredient WHERE name = $1)`,
     [E2E_INGREDIENT_NAME]
@@ -243,6 +249,22 @@ export default async function globalSetup() {
        VALUES ($1, $2, $3, $4, 'admin_manual', 'confirmed',
          'lunch', 3, 2000, $5, $5, false, true)`,
       [randomUUID(), companyId, recipeId, adminId, E2E_EXPORT_DATE]
+    );
+
+    // Empty recipe (no ingredient lines) with one confirmed order on its own
+    // date. The shopping list must refuse it with a readable 400.
+    const emptyRecipeId = randomUUID();
+    await pool.query(
+      `INSERT INTO recipe (id, name, active, created_at, updated_at)
+       VALUES ($1, $2, true, now(), now())`,
+      [emptyRecipeId, E2E_EMPTY_RECIPE_NAME]
+    );
+    await pool.query(
+      `INSERT INTO "order" (id, company_id, recipe_id, created_by, order_source, status,
+         meal_category, amount, portion_size, serving_date, shipment_date, frozen, chilled)
+       VALUES ($1, $2, $3, $4, 'admin_manual', 'confirmed',
+         'lunch', 1, 1000, $5, $5, false, true)`,
+      [randomUUID(), companyId, emptyRecipeId, adminId, E2E_EMPTY_RECIPE_DATE]
     );
 
     // ---------------------------------------------------------------

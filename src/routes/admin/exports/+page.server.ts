@@ -1,10 +1,12 @@
 import { fail, error } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { callerFromLocals, internalFetch } from '$lib/server/api-client';
+import { upstreamMessage } from '$lib/server/exports/upstream-error';
 
-export const load: PageServerLoad = async ({ locals }) => {
+export const load: PageServerLoad = async ({ locals, url }) => {
 	if (locals.user?.role !== 'admin') throw error(403, 'Forbidden');
-	return {};
+	// Set by a download that failed in the browser (see exportFailure).
+	return { exportError: url.searchParams.get('exportError') };
 };
 
 /**
@@ -27,7 +29,7 @@ async function forward(
 	const caller = callerFromLocals(locals);
 	const upstream = await internalFetch(path, caller, { requestId: locals.requestId });
 	if (!upstream.ok) {
-		const message = await upstream.text().catch(() => 'export failed');
+		const message = await upstreamMessage(upstream);
 		return fail(upstream.status, { [errorKey]: message });
 	}
 	// Byte-pump: forward body + content-type + attachment disposition.

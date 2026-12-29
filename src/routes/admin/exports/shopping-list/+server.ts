@@ -1,4 +1,5 @@
 import { error } from '@sveltejs/kit';
+import { exportFailure } from '$lib/server/exports/upstream-error';
 import type { RequestHandler } from './$types';
 import { callerFromLocals, internalFetch } from '$lib/server/api-client';
 import { resolveExportRange } from '$lib/server/exports/resolve-range';
@@ -15,7 +16,7 @@ import { resolveExportRange } from '$lib/server/exports/resolve-range';
  * Accepts `?from=&to=`, `?week_of=`, or legacy `?shipment_date=` via
  * `resolveExportRange`.
  */
-export const GET: RequestHandler = async ({ locals, url }) => {
+export const GET: RequestHandler = async ({ locals, url, request }) => {
 	if (locals.user?.role !== 'admin') throw error(403, 'Forbidden');
 
 	const { from, to } = resolveExportRange(url);
@@ -27,8 +28,7 @@ export const GET: RequestHandler = async ({ locals, url }) => {
 		{ requestId: locals.requestId },
 	);
 	if (!upstream.ok) {
-		const body = await upstream.text().catch(() => 'export failed');
-		throw error(upstream.status, body);
+		return exportFailure(upstream, request);
 	}
 	return new Response(upstream.body, {
 		status: 200,

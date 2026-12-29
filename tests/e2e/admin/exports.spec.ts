@@ -27,6 +27,8 @@ import {
   E2E_ALLERGEN_NAME,
   E2E_COMPANY_NAME,
   E2E_EXPORT_DATE,
+  E2E_EMPTY_RECIPE_NAME,
+  E2E_EMPTY_RECIPE_DATE,
 } from '../global-setup';
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
@@ -240,5 +242,31 @@ test.describe('Packing Slips export', () => {
     const asciiHit = buf.indexOf(Buffer.from(E2E_COMPANY_NAME, 'ascii'));
     const utf16Hit = buf.indexOf(Buffer.from(E2E_COMPANY_NAME, 'utf16le').swap16());
     expect(Math.max(asciiHit, utf16Hit)).toBeGreaterThan(-1);
+  });
+});
+
+// ─── export errors ───────────────────────────────────────────────────────────
+// A recipe with no ingredients can't be shopped for. The export must say so
+// (400 with the recipe name), not return a masked 500 or a raw error page.
+
+test.describe('export errors', () => {
+  test('shopping list for a recipe with no ingredients is a 400 naming the recipe', async ({
+    adminPage,
+  }) => {
+    const path = `/admin/exports/shopping-list?shipment_date=${E2E_EMPTY_RECIPE_DATE}`;
+    const response = await adminPage.request.get(path);
+    expect(response.status(), `GET ${path}`).toBe(400);
+    const body = await response.text();
+    expect(body).toContain(E2E_EMPTY_RECIPE_NAME);
+    expect(body).not.toMatch(/export failed|internal server error/i);
+  });
+
+  test('a browser download shows the readable message on the exports page', async ({
+    adminPage,
+  }) => {
+    await adminPage.goto(`/admin/exports/shopping-list?shipment_date=${E2E_EMPTY_RECIPE_DATE}`);
+    await expect(adminPage).toHaveURL(/\/admin\/exports\?exportError=/);
+    await expect(adminPage.locator('.error-box')).toContainText(E2E_EMPTY_RECIPE_NAME);
+    await expect(adminPage.locator('body')).not.toContainText(/internal server error/i);
   });
 });

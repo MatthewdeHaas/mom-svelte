@@ -61,5 +61,5 @@ export const handleError: HandleServerError = ({ error, event }) => {
     { requestId: event.locals.requestId, err: error, method: event.request.method, pathname: event.url.pathname },
     'Unhandled server error',
   );
-  return { message: 'An unexpected error occurred' };
+  return { message: 'internal server error' };
 };
