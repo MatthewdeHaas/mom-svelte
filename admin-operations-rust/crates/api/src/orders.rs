@@ -355,6 +355,31 @@ pub async fn cancel(
     Ok(Json(row))
 }
 
+/// Body for `POST /api/orders/:id/status`.
+#[derive(Debug, Deserialize)]
+pub struct SetStatusBody {
+    pub status: String,
+}
+
+/// `POST /api/orders/:id/status` — admin-only, free-form status set. Any
+/// valid status can be set from any state; nothing is final. The one-step
+/// `confirm`/`fulfill`/`cancel` endpoints keep their guards.
+pub async fn set_status(
+    State(state): State<AppState>,
+    Extension(auth): Extension<AuthCtx>,
+    Path(id): Path<Uuid>,
+    Json(body): Json<SetStatusBody>,
+) -> Result<Json<OrderRow>, ApiError> {
+    if auth.role == Role::Client {
+        return Err(ApiError::Domain(DomainError::Forbidden));
+    }
+    validate_status(&body.status)?;
+    let row = orders::set_status(&state.pool, id, &body.status)
+        .await?
+        .ok_or(ApiError::Domain(DomainError::NotFound))?;
+    Ok(Json(row))
+}
+
 /// `POST /api/orders/batch/status` — bulk unconditional status set.
 /// Clients can only touch their own orders — any id in the batch
 /// outside their company silently drops (matches the "lie about

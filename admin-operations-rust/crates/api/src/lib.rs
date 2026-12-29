@@ -70,6 +70,7 @@ pub fn router(state: AppState) -> Router {
         .route("/orders/:id/confirm", post(orders::confirm))
         .route("/orders/:id/fulfill", post(orders::fulfill))
         .route("/orders/:id/cancel", post(orders::cancel))
+        .route("/orders/:id/status", post(orders::set_status))
         // Recipes surface — mirrors `src/lib/server/queries/recipes.ts`.
         // Order matters: literal paths (`/paginated`, `/with-ingredients`,
         // `/by-name`, `/by-ids`) register before `/:id` or axum tries to

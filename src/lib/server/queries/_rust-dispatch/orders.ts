@@ -190,6 +190,19 @@ export async function cancelOrder(
  * Short-circuit on empty input to avoid a wasted roundtrip (and match
  * the TS-path early-return exactly).
  */
+/** Free-form admin status set: any status from any state. */
+export async function setOrderStatus(
+	id: string,
+	status: OrderStatus,
+	caller: InternalCaller,
+): Promise<Order | null> {
+	const row = await internalJsonOrNull<Order>(`/api/orders/${id}/status`, caller, {
+		method: 'POST',
+		body: JSON.stringify({ status }),
+	});
+	return row ? hydrateOrder(row) : null;
+}
+
 export async function setOrdersStatusBatch(
 	ids: string[],
 	status: OrderStatus,
