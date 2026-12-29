@@ -2,6 +2,7 @@
 
 Orientation for AI coding sessions. The reasoning lives in `docs/`, and
 `docs/architecture.md` is the starting point. Don't duplicate its content here.
+Active multi-session work has its own brief: see [Migration](#migration).
 
 ## Shape
 
@@ -22,6 +23,66 @@ Orientation for AI coding sessions. The reasoning lives in `docs/`, and
   startup.
 - `pnpm-lock.yaml` changes mean the pnpm store hash in `flake.nix`
   (`webDeps`) must be updated. Nix prints the new value on mismatch.
+
+## Working rules
+
+These apply to every session. They come from how this repo has been worked on.
+
+**Shared checkout.** The owner often has uncommitted edits in the main
+working tree (`docs/TODO.md`, deleted files). Never commit, discard, stash or
+switch away from another person's changes. Do feature work in a worktree:
+
+```sh
+git fetch origin
+git worktree add -b <branch> /tmp/<name> origin/main
+# ... work and commit there ...
+git worktree remove /tmp/<name>
+```
+
+**Git and PRs.**
+- One PR per change. If a change depends on an open PR, base it on that
+  PR's branch and say so in the PR body. Retarget to `main` after the parent
+  merges.
+- Never merge. Stop once the PR is open and report its number.
+- Force-push only with `--force-with-lease=<branch>:<sha>`, and never over
+  commits you didn't make. A rejected push means someone else has moved the
+  branch. Fetch and check before deciding anything.
+- Before a PR: `cargo fmt --all --check`, `cargo clippy --workspace
+  --all-targets -- -D warnings`, `pnpm check`, and `pnpm test:e2e` for UI
+  changes. Show the output.
+
+**Data and secrets.**
+- `data/` (client workbooks) and `.env` are gitignored and must stay that way.
+  Never commit them, and never paste their contents into a PR or a chat.
+- Read secrets into shell variables (`set -a; . ./.env; set +a`). Don't echo
+  them, and don't put them in a command line where they end up in history.
+- Database dumps go in `~/Backups/`, outside the repo.
+- The dev database is disposable. `echo yes | ./scripts/up.sh --fresh
+  --no-follow` rebuilds it. Production data is never touched from a dev
+  session.
+
+**Decisions.**
+- Explain what you found and what you propose before editing. Ask before any
+  design or data decision: mapping rules, what to drop, thresholds, guards.
+- Don't touch CI, release, deploy or Railway configuration unless asked.
+- Keep changes small and verifiable. If you find something unrelated, note
+  it in the PR body rather than fixing it.
+
+**Commands that bite.**
+- `curl` drops a header whose value is empty. Send an empty
+  `X-Internal-Company` as `-H "X-Internal-Company;"`.
+- Nix devShell tools (`psql`, `cargo`, `jq`) aren't on a bare shell's PATH.
+  Use `nix develop --command ...`.
+- Rust examples in `admin-operations-rust/crates/excel/examples/` build with
+  `cargo run -p excel --example <name>`. Run `cargo check --all-targets` after
+  touching them.
+
+## Migration
+
+The active migration work is in [`docs/migration/legacy-import.md`](docs/migration/legacy-import.md).
+Read that file before starting any migration session. It holds the import
+rules that have already been worked out, the open decisions, and the status
+of each step.
 
 ## Invariants
 
