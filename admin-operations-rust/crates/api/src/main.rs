@@ -30,23 +30,21 @@ async fn main() -> anyhow::Result<()> {
         Some("seed-snapshot") => seed_snapshot_cmd().await,
         Some(other) => {
             eprintln!(
-                "unknown subcommand: {other}\nusage: api                       # serve\n       api migrate               # run migrations and exit\n       api seed-owner [--reset-password]\n       api seed-snapshot [--dry-run]",
+                "unknown subcommand: {other}\nusage: api                       # serve\n       api migrate               # run migrations and exit\n       api seed-owner [--reset-password]   # password on stdin\n       api seed-snapshot [--dry-run]",
             );
             std::process::exit(2);
         }
     }
 }
 
-/// `api seed-owner` — create the admin user(s) from `OWNER_EMAIL` and,
-/// if `OWNER_INITIAL_PASSWORD` is set, a credential account. Idempotent.
-/// Does not run migrations: run `api migrate` first on a fresh database.
+/// `api seed-owner` — create the owner from `OWNER_EMAIL` and set its password.
+/// The password comes from stdin (piped, or a hidden prompt on a terminal),
+/// never from an env var or argv. Idempotent: an existing password is kept
+/// unless `--reset-password` is passed. Does not run migrations.
 async fn seed_owner_cmd() -> anyhow::Result<()> {
     let (_, pool) = init().await?;
     let emails = seed_owner::emails_from_env(std::env::var("OWNER_EMAIL").ok().as_deref());
-    let password = std::env::var("OWNER_INITIAL_PASSWORD")
-        .ok()
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty());
+    let password = Some(read_owner_password()?);
     let opts = seed_owner::SeedOptions {
         emails,
         password,
@@ -252,4 +250,59 @@ async fn shutdown_signal() {
 
     tracing::info!("shutdown signal received; draining");
     tokio::time::sleep(Duration::from_millis(100)).await;
+}
+
+/// Read the owner password. Piped stdin: first line, no prompt (used by
+/// `up.sh` for local dev). Terminal: hidden prompt, typed twice.
+fn read_owner_password() -> anyhow::Result<String> {
+    use std::io::IsTerminal;
+    if !std::io::stdin().is_terminal() {
+        return read_line_stdin();
+    }
+    let first = prompt_hidden("Owner password: ")?;
+    let second = prompt_hidden("Repeat password: ")?;
+    anyhow::ensure!(first == second, "passwords do not match");
+    Ok(first)
+}
+
+fn read_line_stdin() -> anyhow::Result<String> {
+    use std::io::BufRead;
+    let mut line = String::new();
+    std::io::stdin().lock().read_line(&mut line)?;
+    Ok(line.trim_end_matches(['\r', '\n']).to_string())
+}
+
+fn prompt_hidden(label: &str) -> anyhow::Result<String> {
+    use std::io::Write;
+    eprint!("{label}");
+    std::io::stderr().flush()?;
+    let _echo_off = EchoOff::new()?;
+    let line = read_line_stdin();
+    eprintln!();
+    line
+}
+
+/// Turns terminal echo off for its lifetime and restores it on drop, so a
+/// password typed at the prompt isn't shown on screen.
+struct EchoOff;
+
+impl EchoOff {
+    fn new() -> anyhow::Result<Self> {
+        let ok = std::process::Command::new("stty")
+            .arg("-echo")
+            .stdin(std::process::Stdio::inherit())
+            .status()?
+            .success();
+        anyhow::ensure!(ok, "could not turn off terminal echo");
+        Ok(Self)
+    }
+}
+
+impl Drop for EchoOff {
+    fn drop(&mut self) {
+        let _ = std::process::Command::new("stty")
+            .arg("echo")
+            .stdin(std::process::Stdio::inherit())
+            .status();
+    }
 }

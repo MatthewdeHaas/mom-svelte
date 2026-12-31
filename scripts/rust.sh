@@ -17,8 +17,8 @@
 #                  Used by up.sh. Default is foreground.
 #   --migrate      Run `api migrate` (migrations only) and exit. Used by
 #                  up.sh BEFORE seeding: a fresh DB has no tables yet.
-#   --seed-owner   Run `api seed-owner` and exit. Reads OWNER_EMAIL and
-#                  OWNER_INITIAL_PASSWORD from the environment.
+#   --seed-owner   Run `api seed-owner` and exit. Reads OWNER_EMAIL from the
+#                  environment; the password comes from stdin (piped or prompted).
 #   --reset-password  With --seed-owner: change an existing password.
 #   --seed-snapshot  Run `api seed-snapshot` and exit. Reads the loaded
 #                  `snapshot` schema; up.sh loads the SQL file first.
@@ -73,7 +73,7 @@ if [ "$MIGRATE" = true ]; then
 fi
 
 if [ "$SEED_OWNER" = true ]; then
-  # OWNER_EMAIL / OWNER_INITIAL_PASSWORD must be exported by the caller.
+  # OWNER_EMAIL must be exported. The password is read from stdin.
   extra=""
   [ "$RESET_PASSWORD" = true ] && extra="--reset-password"
   exec nix develop "$REPO_ROOT#default" --command bash -c "cd '$RUST_DIR' && cargo run --release -p api -- seed-owner $extra"

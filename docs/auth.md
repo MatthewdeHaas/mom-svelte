@@ -43,8 +43,9 @@ wording.
 
 Three ways, one role change each:
 
-- **Bootstrap** — `api seed-owner` creates the users in `OWNER_EMAIL` on an
-  empty or new database. It does not run at container start. An existing
+- **Bootstrap** — `api seed-owner` creates the owner in `OWNER_EMAIL` on an
+  empty or new database. It reads the password from stdin, so it never lives
+  in an env var. It does not run at container start. An existing
   password is never changed unless `--reset-password` is passed, and only
   `scripts/up.sh` passes it, for local development.
 - **Team page** — `/admin/team`, backed by `/api/admins`. Only the owner
