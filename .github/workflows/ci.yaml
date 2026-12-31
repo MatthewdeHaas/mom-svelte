@@ -199,11 +199,15 @@ jobs:
         if: steps.gate.outputs.run == 'true'
         run: pnpm install --frozen-lockfile
 
-      - name: Prettier
+      - name: Format check (oxfmt)
         if: steps.gate.outputs.run == 'true'
-        run: pnpm exec prettier --check .
+        run: pnpm exec oxfmt --check .
 
-      - name: ESLint
+      - name: Lint JS/TS (oxlint)
+        if: steps.gate.outputs.run == 'true'
+        run: pnpm exec oxlint .
+
+      - name: ESLint (svelte templates)
         if: steps.gate.outputs.run == 'true'
         run: pnpm exec eslint .
 
