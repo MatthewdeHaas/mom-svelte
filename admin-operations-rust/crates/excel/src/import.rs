@@ -382,7 +382,10 @@ pub fn plan_import_pure(
             recipe_id: recipe.id,
             created_by: created_by.to_string(),
             order_source: "excel_import",
-            status: "pending",
+            // Spreadsheet orders come from the client's own workbook, so they
+            // are confirmed on arrival. Only external (portal) orders still
+            // need an explicit confirmation step.
+            status: "confirmed",
             meal_category: p.meal_category,
             amount: p.amount,
             portion_size: p.portion_size,

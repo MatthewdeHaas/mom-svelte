@@ -165,14 +165,14 @@ pub async fn get_kpi_metrics(
                 COUNT(DISTINCT company_id) FILTER (WHERE status != 'cancelled')
                     AS active_companies
             FROM "order"
-            WHERE serving_date >= $1 AND serving_date <= $2
+            WHERE active AND serving_date >= $1 AND serving_date <= $2
         ),
         prior_window AS (
             SELECT
                 COALESCE(SUM(amount) FILTER (WHERE status != 'cancelled'), 0)::float8
                     AS total_meals_prior
             FROM "order"
-            WHERE serving_date >= $3 AND serving_date <= $4
+            WHERE active AND serving_date >= $3 AND serving_date <= $4
         )
         SELECT
             c.total_meals        AS "total_meals!: f64",
@@ -236,7 +236,7 @@ pub async fn get_order_volume_series(
                 DATE_TRUNC('week', serving_date)::date AS "date!: NaiveDate",
                 SUM(amount)::float8                    AS "total!: f64"
             FROM "order"
-            WHERE serving_date >= $1 AND serving_date <= $2
+            WHERE active AND serving_date >= $1 AND serving_date <= $2
               AND status != 'cancelled'
             GROUP BY DATE_TRUNC('week', serving_date)
             ORDER BY 1
@@ -254,7 +254,7 @@ pub async fn get_order_volume_series(
                 serving_date::date  AS "date!: NaiveDate",
                 SUM(amount)::float8 AS "total!: f64"
             FROM "order"
-            WHERE serving_date >= $1 AND serving_date <= $2
+            WHERE active AND serving_date >= $1 AND serving_date <= $2
               AND status != 'cancelled'
             GROUP BY serving_date::date
             ORDER BY 1
@@ -295,7 +295,7 @@ pub async fn get_top_recipes(
             END                      AS "percent_of_total!: f64"
         FROM "order" o
         JOIN recipe r ON r.id = o.recipe_id
-        WHERE o.serving_date >= $1 AND o.serving_date <= $2
+        WHERE o.active AND o.serving_date >= $1 AND o.serving_date <= $2
           AND o.status != 'cancelled'
         GROUP BY r.id, r.name
         ORDER BY 3 DESC
@@ -327,7 +327,7 @@ pub async fn get_company_breakdown(
             COUNT(o.id)            AS "order_count!: i64"
         FROM "order" o
         JOIN company c ON c.id = o.company_id
-        WHERE o.serving_date >= $1 AND o.serving_date <= $2
+        WHERE o.active AND o.serving_date >= $1 AND o.serving_date <= $2
           AND o.status != 'cancelled'
         GROUP BY c.id, c.name
         ORDER BY 2 DESC
@@ -356,7 +356,7 @@ pub async fn get_source_mix(
             SUM(amount)::float8    AS "total_amount!: f64",
             COUNT(*)               AS "order_count!: i64"
         FROM "order"
-        WHERE serving_date >= $1 AND serving_date <= $2
+        WHERE active AND serving_date >= $1 AND serving_date <= $2
           AND status != 'cancelled'
         GROUP BY order_source
         "#,
@@ -395,7 +395,7 @@ pub async fn get_ingredient_demand(
         JOIN ingredient i         ON i.id  = ri.ingredient_id
         LEFT JOIN ingredient_allergen ia ON ia.ingredient_id = i.id
         LEFT JOIN allergen a             ON a.id  = ia.allergen_id
-        WHERE o.serving_date >= $1 AND o.serving_date <= $2
+        WHERE o.active AND o.serving_date >= $1 AND o.serving_date <= $2
           AND o.status IN ('pending', 'confirmed')
         GROUP BY i.id, i.name, ri.unit
         ORDER BY i.name

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT\n            order_source           AS \"order_source!\",\n            SUM(amount)::float8    AS \"total_amount!: f64\",\n            COUNT(*)               AS \"order_count!: i64\"\n        FROM \"order\"\n        WHERE serving_date >= $1 AND serving_date <= $2\n          AND status != 'cancelled'\n        GROUP BY order_source\n        ",
+  "query": "\n        SELECT\n            order_source           AS \"order_source!\",\n            SUM(amount)::float8    AS \"total_amount!: f64\",\n            COUNT(*)               AS \"order_count!: i64\"\n        FROM \"order\"\n        WHERE active AND serving_date >= $1 AND serving_date <= $2\n          AND status != 'cancelled'\n        GROUP BY order_source\n        ",
   "describe": {
     "columns": [
       {
@@ -31,5 +31,5 @@
       null
     ]
   },
-  "hash": "b270d05a43578b1c7181a78d56bdba36ec3b31a094a19a3dab390f9137476acd"
+  "hash": "4afc4ea8e82b85e376c908a69a7d0e7697178232c39e6925d8b561a55ca29c9b"
 }
