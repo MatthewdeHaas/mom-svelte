@@ -302,6 +302,12 @@ jobs:
     name: Post-deploy /healthz/deep probe
     runs-on: ubuntu-latest
     needs: deploy
+    # Records a GitHub deployment for `production` (shown on the repo front
+    # page). Its status reflects this health check, not just the redeploy
+    # mutation. Recorded only for the verify job, so one run = one deployment.
+    environment:
+      name: production
+      url: https://mom-svelte-production.up.railway.app
     steps:
       - name: Wait for /healthz/deep to return 200
         env:
