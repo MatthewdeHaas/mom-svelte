@@ -21,19 +21,19 @@
 # (see admin-operations-rust/crates/api/src/main.rs). Nothing to do
 # from this script.
 #
-# Admin login: `api seed-admin --reset-password` runs on every up.sh (idempotent).
+# Owner login: `api seed-owner --reset-password` runs on every up.sh (idempotent).
 # Credentials come from .env:
-#   ADMIN_EMAILS / ADMIN_EMAIL   — who to seed as admin
-#   ADMIN_INITIAL_PASSWORD       — their initial password (REQUIRED
+#   OWNER_EMAIL                  — the owner: seeded as admin, the only one who manages the team
+#   OWNER_INITIAL_PASSWORD       — their initial password (REQUIRED
 #                                  for password login; if unset,
-#                                  seed-admin creates the user row
+#                                  seed-owner creates the user row
 #                                  but no credential account, and
 #                                  you can't log in).
 #
 # Flags:
 #   --fresh       Delete the local Postgres cluster before starting (destroys
 #                 all local data). A fresh db gets migrations + the
-#                 admin upsert.
+#                 owner upsert.
 #   --no-follow   Don't tail the Rust API log; return the terminal
 #   --no-data     Skip every data seed.
 #   --workbook-seed
@@ -48,7 +48,7 @@
 #
 # Examples:
 #   ./scripts/up.sh                 # idempotent bring-up, tail Rust log
-#   ./scripts/up.sh --fresh         # wipe db, migrate, seed admin + snapshot
+#   ./scripts/up.sh --fresh         # wipe db, migrate, seed owner + snapshot
 #   ./scripts/up.sh --fresh --workbook-seed   # same, but from data/ workbooks
 #   ./scripts/up.sh --no-follow     # bring up, return terminal
 
@@ -87,7 +87,7 @@ RUST_PID_PATH="$REPO_ROOT/admin-operations-rust/.rust-api.pid"
 # (angle-bracket email addresses, '!' in secrets, '$' in URLs) and
 # bash will parse them as redirects/history/variable-expansion. The
 # consumers that need .env already read it themselves:
-#   - rust.sh --seed-admin — reads ADMIN_* exported above
+#   - rust.sh --seed-owner — reads OWNER_* exported above
 # scripts/rust.sh only needs DATABASE_URL + INTERNAL_AUTH_SECRET, so
 # extract those two directly without shell interpretation.
 env_get() {
@@ -105,8 +105,8 @@ if [ -f "$REPO_ROOT/.env" ]; then
   export POSTGRES_PORT="${POSTGRES_PORT:-5432}"
   export DATABASE_URL="postgresql://${POSTGRES_USER_V}:${POSTGRES_PASSWORD_V}@localhost:${POSTGRES_PORT}/${POSTGRES_DB_V}"
   export INTERNAL_AUTH_SECRET="$INTERNAL_AUTH_SECRET_V"
-  export ADMIN_EMAILS="$(env_get ADMIN_EMAILS)"
-  export ADMIN_INITIAL_PASSWORD="$(env_get ADMIN_INITIAL_PASSWORD)"
+  export OWNER_EMAIL="$(env_get OWNER_EMAIL)"
+  export OWNER_INITIAL_PASSWORD="$(env_get OWNER_INITIAL_PASSWORD)"
 fi
 
 # Snapshot path: flag beats .env. Expand a leading ~ (.env values aren't shell-expanded).
@@ -128,15 +128,15 @@ echo "Starting Postgres (pg-dev)..."
 # until it accepts connections, and creates the database if missing.
 pg-dev start
 
-# Migrations first: the Rust API owns the schema (api migrate). The admin
+# Migrations first: the Rust API owns the schema (api migrate). The owner
 # seed reads the `user` table, which does not exist on a fresh database.
 echo "Running migrations (Rust: api migrate)..."
 "$REPO_ROOT/scripts/rust.sh" --migrate
 
-echo "Seeding admin (Rust: api seed-admin --reset-password)..."
-# Dev-only: --reset-password re-applies ADMIN_INITIAL_PASSWORD on every start,
+echo "Seeding owner (Rust: api seed-owner --reset-password)..."
+# Dev-only: --reset-password re-applies OWNER_INITIAL_PASSWORD on every start,
 # as the old Node seed did. Production runs must not pass it.
-"$REPO_ROOT/scripts/rust.sh" --seed-admin --reset-password
+"$REPO_ROOT/scripts/rust.sh" --seed-owner --reset-password
 
 # ── Production snapshot (direct to the DB; the API isn't needed) ────
 # Runs only while the database has no companies, so re-running up.sh

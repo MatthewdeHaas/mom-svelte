@@ -64,7 +64,7 @@ Layout of the Rust workspace (`admin-operations-rust/`):
 - `excel` — `calamine` import, `rust_xlsxwriter` export, determinism.
 - `pdf` — packing slips (`printpdf`), determinism.
 - `api` — axum router (`lib.rs`), handlers, HMAC middleware, `main.rs`.
-  Subcommands: `api` (serve), `api migrate`, `api seed-admin`.
+  Subcommands: `api` (serve), `api migrate`, `api seed-owner`.
 
 ## 3. A request, end to end
 
@@ -121,19 +121,21 @@ admin. A Rust dev-data command is an open option.
 
 Three paths, all in code:
 
-- **Bootstrap** — `api seed-admin` (`crates/api/src/seed_admin.rs`). Creates
-  the users in `ADMIN_EMAILS` and, if `ADMIN_INITIAL_PASSWORD` is set, a
+- **Bootstrap** — `api seed-owner` (`crates/api/src/seed_owner.rs`). Creates
+  the users in `OWNER_EMAIL` and, if `OWNER_INITIAL_PASSWORD` is set, a
   credential account. Passwords are hashed in Better Auth's scrypt format,
   so Node verifies them. An existing password is left alone unless
   `--reset-password` is passed. It is not run at container start.
 - **Team management** — `/admin/team` (`src/routes/admin/team/`), backed by
-  `/api/admins` (`crates/api/src/admins.rs`). An admin adds an email, which
-  sets `role = admin`. Better Auth then emails a magic link. Admins can be
-  removed, except yourself and the last one.
+  `/api/admins` (`crates/api/src/admins.rs`). Only the owner (the account
+  whose email is `OWNER_EMAIL`) can add or remove admins. Adding creates a
+  login with a generated password, shown once. Other admins are operators:
+  full access except the team page. The owner can't remove themselves or the
+  last admin.
 - **Self-service** — `/admin/account`, a change-password form that calls
   Better Auth's `changePassword` and then revokes other sessions.
 
-The role is the `user.role` column and nothing else. `ADMIN_EMAILS` only
+The role is the `user.role` column and nothing else. `OWNER_EMAIL` only
 changes wording in emails. Access checks use `locals.user.role` in
 SvelteKit and `AuthCtx.role` in Rust.
 
@@ -259,7 +261,7 @@ Only the variables below matter. The full list with defaults is in
 | `INTERNAL_AUTH_SECRET` | both | yes | At least 32 bytes. Must match on both sides. |
 | `RUST_API_URL` | SvelteKit | no | `http://localhost:8080` locally, private hostname in prod. |
 | `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` | SvelteKit | secret | Session signing and public base URL. |
-| `ADMIN_EMAILS`, `ADMIN_INITIAL_PASSWORD` | `seed-admin` | password | Password must be at least 10 characters. |
+| `OWNER_EMAIL`, `OWNER_INITIAL_PASSWORD` | `seed-owner` | password | Password must be at least 10 characters. |
 | `RESEND_API_KEY`, `EMAIL_FROM` | SvelteKit | key | Needed for magic-link email. |
 | `PORT`, `RUST_LOG`, `DATABASE_MAX_CONNECTIONS` | Rust | no | Defaults: 8080, `info,sqlx::query=warn`, 10. |
 
@@ -278,10 +280,10 @@ Newest first. Commit and PR numbers are where the change landed.
 | TypeScript wire types generated from Rust with ts-rs (`src/lib/generated`) | Hand-written `types.ts` drifted from the Rust structs; a rename compiled and failed only at runtime. ts-rs derives from the structs themselves, so no separate spec or endpoint annotations are needed. | `pnpm types:gen` and `pnpm types:check`. Orders and recipes first; `types.ts` narrows enums and keeps `Date` app-side. |
 | Local Postgres runs from the flake (`pg-dev`), no Docker for local dev (#29) | One toolchain for everything; the Docker dependency was the last one. | `.nix-pg/` holds state. Reset with `pg-dev reset`. |
 | Admin management in the app; no CLI for admin creation (#27) | Prod admin changes shouldn't need a Railway CLI or database credentials on a laptop. | `/admin/team` and `/api/admins`. The last admin can't be removed. |
-| Admin seeding moves to Rust with Better Auth's hash format (#26) | Removes the Node seed, which skipped the password policy and needed `$env`. | `seed_admin.rs` must stay byte-compatible with Better Auth. Tests cover this. |
+| Admin seeding moves to Rust with Better Auth's hash format (#26) | Removes the Node seed, which skipped the password policy and needed `$env`. | `seed_owner.rs` must stay byte-compatible with Better Auth. Tests cover this. |
 | Change-password page uses Better Auth's `changePassword` (#28) | The policy (length, current-password check) stays in one place. | Other sessions are revoked after the change. |
 | Node dev-data seeds removed (#27) | They couldn't run, and their data had drifted from the schema. | A fresh dev database contains only the admin. |
-| Admin role is `user.role` only; `ADMIN_EMAILS` affects email wording only | One source of truth for access. | Changing `ADMIN_EMAILS` doesn't grant access. |
+| Admin role is `user.role` only; `OWNER_EMAIL` affects email wording only | One source of truth for access. | Changing `OWNER_EMAIL` doesn't grant access. |
 | Deploy pins to `:<sha>` and checks the manifest first (#20) | Deploy-only commits had no image, and Railway pointed at a missing tag. | Rollback is `image_sha`. |
 | Manual deploy defaults to the latest successful Release (#22) | Docs-only commits don't publish images. | A bare manual deploy redeploys the last published release, not HEAD. |
 | Release skips `docs/**` and `**.md` | Saves CI time and avoids pointless redeploys. | Merging only docs doesn't deploy. |
@@ -310,7 +312,7 @@ Newest first. Commit and PR numbers are where the change landed.
 - **Better Auth still lives in Node.** Moving it into Rust would remove
   SvelteKit's database access. Decide that deliberately, not as cleanup.
 - **Dev data is not seeded.** If a sample dataset is needed again, build it as
-  a Rust subcommand next to `seed-admin`.
+  a Rust subcommand next to `seed-owner`.
 - **Historical records.** Migration `006_pricing.sql` mentions the removed
   `seed-prices.ts` in a SQL comment. It isn't edited, because changing a
   migration changes its checksum.

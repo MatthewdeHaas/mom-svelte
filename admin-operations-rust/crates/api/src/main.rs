@@ -10,7 +10,7 @@ use std::{net::SocketAddr, sync::Arc, time::Duration};
 use anyhow::Context;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt, EnvFilter};
 
-use api::{router, seed_admin, snapshot_seed, AppState};
+use api::{router, seed_owner, snapshot_seed, AppState};
 
 /// Entry point. Dispatches on the first positional argument:
 ///
@@ -26,39 +26,34 @@ async fn main() -> anyhow::Result<()> {
     match std::env::args().nth(1).as_deref() {
         None => serve().await,
         Some("migrate") => migrate_only().await,
-        Some("seed-admin") => seed_admin_cmd().await,
+        Some("seed-owner") => seed_owner_cmd().await,
         Some("seed-snapshot") => seed_snapshot_cmd().await,
         Some(other) => {
             eprintln!(
-                "unknown subcommand: {other}\nusage: api                       # serve\n       api migrate               # run migrations and exit\n       api seed-admin [--reset-password]\n       api seed-snapshot [--dry-run]",
+                "unknown subcommand: {other}\nusage: api                       # serve\n       api migrate               # run migrations and exit\n       api seed-owner [--reset-password]\n       api seed-snapshot [--dry-run]",
             );
             std::process::exit(2);
         }
     }
 }
 
-/// `api seed-admin` — create the admin user(s) from `ADMIN_EMAILS` and,
-/// if `ADMIN_INITIAL_PASSWORD` is set, a credential account. Idempotent.
+/// `api seed-owner` — create the admin user(s) from `OWNER_EMAIL` and,
+/// if `OWNER_INITIAL_PASSWORD` is set, a credential account. Idempotent.
 /// Does not run migrations: run `api migrate` first on a fresh database.
-async fn seed_admin_cmd() -> anyhow::Result<()> {
+async fn seed_owner_cmd() -> anyhow::Result<()> {
     let (_, pool) = init().await?;
-    let emails = seed_admin::emails_from_env(
-        std::env::var("ADMIN_EMAILS")
-            .or_else(|_| std::env::var("ADMIN_EMAIL"))
-            .ok()
-            .as_deref(),
-    );
-    let password = std::env::var("ADMIN_INITIAL_PASSWORD")
+    let emails = seed_owner::emails_from_env(std::env::var("OWNER_EMAIL").ok().as_deref());
+    let password = std::env::var("OWNER_INITIAL_PASSWORD")
         .ok()
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty());
-    let opts = seed_admin::SeedOptions {
+    let opts = seed_owner::SeedOptions {
         emails,
         password,
         reset_password: std::env::args().any(|a| a == "--reset-password"),
     };
-    seed_admin::run(&pool, &opts).await?;
-    tracing::info!("seed-admin complete");
+    seed_owner::run(&pool, &opts).await?;
+    tracing::info!("seed-owner complete");
     Ok(())
 }
 
@@ -134,7 +129,9 @@ async fn serve() -> anyhow::Result<()> {
     // are embedded at build time from `admin-operations-rust/migrations/`.
     db::migrate(&pool).await.context("run migrations")?;
 
-    let state = AppState::new(pool, cfg.internal_auth_secret.clone());
+    let owner = std::env::var("OWNER_EMAIL").ok();
+    let state =
+        AppState::new(pool, cfg.internal_auth_secret.clone()).with_owner_email(owner.as_deref());
 
     let app = router(state.clone());
 

@@ -17,9 +17,9 @@
 #                  Used by up.sh. Default is foreground.
 #   --migrate      Run `api migrate` (migrations only) and exit. Used by
 #                  up.sh BEFORE seeding: a fresh DB has no tables yet.
-#   --seed-admin   Run `api seed-admin` and exit. Reads ADMIN_EMAILS and
-#                  ADMIN_INITIAL_PASSWORD from the environment.
-#   --reset-password  With --seed-admin: change an existing password.
+#   --seed-owner   Run `api seed-owner` and exit. Reads OWNER_EMAIL and
+#                  OWNER_INITIAL_PASSWORD from the environment.
+#   --reset-password  With --seed-owner: change an existing password.
 #   --seed-snapshot  Run `api seed-snapshot` and exit. Reads the loaded
 #                  `snapshot` schema; up.sh loads the SQL file first.
 #   -h | --help    Print this header.
@@ -28,14 +28,14 @@ set -euo pipefail
 
 BACKGROUND=false
 MIGRATE=false
-SEED_ADMIN=false
+SEED_OWNER=false
 RESET_PASSWORD=false
 SEED_SNAPSHOT=false
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --background) BACKGROUND=true; shift ;;
     --migrate)    MIGRATE=true; shift ;;
-    --seed-admin) SEED_ADMIN=true; shift ;;
+    --seed-owner) SEED_OWNER=true; shift ;;
     --reset-password) RESET_PASSWORD=true; shift ;;
     --seed-snapshot) SEED_SNAPSHOT=true; shift ;;
     -h|--help)
@@ -72,11 +72,11 @@ if [ "$MIGRATE" = true ]; then
   exec nix develop "$REPO_ROOT#default" --command bash -c "cd '$RUST_DIR' && cargo run --release -p api -- migrate"
 fi
 
-if [ "$SEED_ADMIN" = true ]; then
-  # ADMIN_EMAILS / ADMIN_INITIAL_PASSWORD must be exported by the caller.
+if [ "$SEED_OWNER" = true ]; then
+  # OWNER_EMAIL / OWNER_INITIAL_PASSWORD must be exported by the caller.
   extra=""
   [ "$RESET_PASSWORD" = true ] && extra="--reset-password"
-  exec nix develop "$REPO_ROOT#default" --command bash -c "cd '$RUST_DIR' && cargo run --release -p api -- seed-admin $extra"
+  exec nix develop "$REPO_ROOT#default" --command bash -c "cd '$RUST_DIR' && cargo run --release -p api -- seed-owner $extra"
 fi
 
 if [ "$SEED_SNAPSHOT" = true ]; then

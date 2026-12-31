@@ -5,8 +5,8 @@ import { env } from '$env/dynamic/private';
 import { pool } from './db';
 import { isRateLimited } from './rate-limit';
 
-// Support both singular ADMIN_EMAIL and comma-separated ADMIN_EMAILS
-const ADMIN_EMAILS = (env.ADMIN_EMAILS ?? env.ADMIN_EMAIL ?? '')
+// The owner account. Only used for email wording; access is user.role.
+const OWNER_EMAILS = (env.OWNER_EMAIL ?? '')
   .split(',')
   .map((e) => e.trim())
   .filter(Boolean);
@@ -100,11 +100,11 @@ export const auth = betterAuth({
         const { Resend } = await import('resend');
         const resend = new Resend(env.RESEND_API_KEY);
 
-        const isAdmin = ADMIN_EMAILS.includes(email);
+        const isOwner = OWNER_EMAILS.includes(email);
         await resend.emails.send({
           from: EMAIL_FROM,
           to: email,
-          subject: isAdmin
+          subject: isOwner
             ? 'Your sign-in link – Meals on the Move Admin'
             : 'Your sign-in link – Meals on the Move Client Portal',
           html: `<p>Click below to sign in to Meals on the Move. This link expires in 10 minutes.</p><p><a href="${url}">Sign in</a></p>`,

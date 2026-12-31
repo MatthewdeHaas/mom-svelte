@@ -60,6 +60,9 @@ pub mod fixtures_recipes;
 /// the SvelteKit signer — any divergence here produces mysterious 401s.
 pub const TEST_SECRET: &[u8] = b"test-only-development-secret-32-bytes-min";
 
+/// Email of the account allowed to manage admins in tests.
+pub const TEST_OWNER: &str = "owner.local";
+
 /// A test-side user that satisfies the `orders.created_by` FK onto
 /// `"user"(id)`. Seeded once per test; the id is returned so the
 /// caller can sign headers with it.
@@ -101,7 +104,8 @@ pub async fn spawn_server(pool: PgPool) -> TestServer {
         .with_test_writer()
         .try_init();
 
-    let state = AppState::new(pool, Arc::new(TEST_SECRET.to_vec()));
+    let state =
+        AppState::new(pool, Arc::new(TEST_SECRET.to_vec())).with_owner_email(Some(TEST_OWNER));
     let app = router(state);
 
     // Port 0 → kernel assigns a free port. We read it back off the

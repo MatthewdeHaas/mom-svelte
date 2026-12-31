@@ -4,8 +4,8 @@ import type { InternalCaller } from '$lib/server/api-client';
 import { internalJson } from './shared';
 
 // -------------------------------------------------------------------
-// Admin management — `/api/admins`. Role changes only; Better Auth
-// sends the sign-in link for new admins (see admin/team/+page.server.ts).
+// Admin management — `/api/admins`. Role changes only; owner-gated.
+// The team page creates the login itself (see admin/team/+page.server.ts).
 // -------------------------------------------------------------------
 
 export interface AdminUser {
@@ -35,4 +35,9 @@ export async function grantAdmin(email: string, caller: InternalCaller): Promise
 /** DELETE /api/admins/:id — demote to a regular user. */
 export async function revokeAdmin(id: string, caller: InternalCaller): Promise<void> {
 	await internalJson<void>(`/api/admins/${encodeURIComponent(id)}`, caller, { method: 'DELETE' });
+}
+
+/** GET /api/admins/me — whether the caller is the owner (UI hint only). */
+export async function getAdminMe(caller: InternalCaller): Promise<{ is_owner: boolean }> {
+	return internalJson<{ is_owner: boolean }>('/api/admins/me', caller);
 }

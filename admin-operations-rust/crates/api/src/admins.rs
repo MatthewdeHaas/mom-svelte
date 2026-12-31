@@ -1,9 +1,9 @@
 //! `/api/admins/*` — manage which users have the admin role.
 //!
-//! Admin-only. The role lives on `"user".role` and is the single source of
-//! truth (`ADMIN_EMAILS` only changes email copy). Granting access is a role
-//! change; the new admin then signs in with a magic link that SvelteKit sends
-//! through Better Auth. Revoking is a role change back to `user`.
+//! The role lives on `"user".role` and is the single source of truth.
+//! Listing is open to any admin. Granting and revoking are owner-only: the
+//! account whose email matches `OWNER_EMAIL` (see `AppState::owner_email`).
+//! Other admins are operators: full access except managing the team.
 //!
 //! Guards:
 //! - You cannot revoke your own admin role (prevents locking yourself out).
@@ -30,6 +30,34 @@ fn require_admin(auth: &AuthCtx) -> Result<(), ApiError> {
     } else {
         Err(ApiError::Domain(DomainError::Forbidden))
     }
+}
+
+/// True when the caller is an admin whose account email is `OWNER_EMAIL`.
+async fn is_owner(state: &AppState, auth: &AuthCtx) -> Result<bool, ApiError> {
+    require_admin(auth)?;
+    let Some(owner) = state.owner_email.as_deref() else {
+        return Ok(false);
+    };
+    let email = users::email_for_id(&state.pool, &auth.user_id).await?;
+    Ok(email.as_deref() == Some(owner))
+}
+
+async fn require_owner(state: &AppState, auth: &AuthCtx) -> Result<(), ApiError> {
+    if is_owner(state, auth).await? {
+        Ok(())
+    } else {
+        Err(ApiError::Domain(DomainError::Forbidden))
+    }
+}
+
+/// `GET /api/admins/me` — `{ is_owner }` for the caller. UI hint only;
+/// grant and revoke check again on the server.
+pub async fn me(
+    State(state): State<AppState>,
+    Extension(auth): Extension<AuthCtx>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let owner = is_owner(&state, &auth).await?;
+    Ok(Json(serde_json::json!({ "is_owner": owner })))
 }
 
 /// Minimal shape check. Deliverability is the email send's problem.
@@ -81,7 +109,7 @@ pub async fn grant(
     Extension(auth): Extension<AuthCtx>,
     Json(body): Json<GrantBody>,
 ) -> Result<(StatusCode, Json<GrantResponse>), ApiError> {
-    require_admin(&auth)?;
+    require_owner(&state, &auth).await?;
     let email = normalise_email(&body.email)?;
     let (admin, created) = users::grant_admin(&state.pool, &email).await?;
     let status = if created {
@@ -98,7 +126,7 @@ pub async fn revoke(
     Extension(auth): Extension<AuthCtx>,
     Path(id): Path<String>,
 ) -> Result<StatusCode, ApiError> {
-    require_admin(&auth)?;
+    require_owner(&state, &auth).await?;
     if id == auth.user_id {
         return Err(ApiError::Domain(DomainError::Validation(
             "you cannot remove your own admin access".into(),
