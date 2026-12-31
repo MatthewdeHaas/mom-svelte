@@ -29,15 +29,23 @@ Active multi-session work has its own brief: see [Migration](#migration).
 These apply to every session. They come from how this repo has been worked on.
 
 **Shared checkout.** The owner often has uncommitted edits in the main
-working tree (`docs/TODO.md`, deleted files). Never commit, discard, stash or
-switch away from another person's changes. Do feature work in a worktree:
+working tree (`docs/TODO.md`, deleted files), and switches between branches
+while PRs are open. Never commit, discard, stash or switch away from another
+person's changes. Do feature work on a branch in this checkout, not in a
+`git worktree`:
 
 ```sh
 git fetch origin
-git worktree add -b <branch> /tmp/<name> origin/main
-# ... work and commit there ...
-git worktree remove /tmp/<name>
+git switch -c <branch> origin/main
+# ... commit and push there ...
+git push -u origin <branch>
+gh pr create --base main --head <branch>   # from this repo, not /tmp
+git switch main
 ```
+
+If the checkout has someone else's uncommitted edits, don't switch. Build the
+commit without touching the working tree (a temporary index plus
+`git commit-tree`), then push it to the branch.
 
 **Git and PRs.**
 - One PR per change. If a change depends on an open PR, base it on that
