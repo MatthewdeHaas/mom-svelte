@@ -21,13 +21,6 @@ async function apiClient(): Promise<ApiClient> {
 
 // Lazy logger too — `$lib/server/logger` imports `$app/environment`, which
 // vitest can't resolve. Loading it on demand keeps the test loader happy.
-type Logger = (typeof import('$lib/server/logger'))['default'];
-let _logger: Logger | undefined;
-async function logger(): Promise<Logger> {
-	if (!_logger) _logger = (await import('$lib/server/logger')).default;
-	return _logger;
-}
-
 /** Lazy proxy for `internalFetch`. Dispatchers in sibling files import this. */
 export async function internalFetch(
 	...args: Parameters<ApiClient['internalFetch']>
@@ -37,9 +30,7 @@ export async function internalFetch(
 }
 
 /** Lazy proxy for `internalJson<T>`. */
-export async function internalJson<T>(
-	...args: Parameters<ApiClient['internalJson']>
-): Promise<T> {
+export async function internalJson<T>(...args: Parameters<ApiClient['internalJson']>): Promise<T> {
 	const m = await apiClient();
 	return m.internalJson<T>(...args);
 }
@@ -67,9 +58,7 @@ export function isInternalApiError(err: unknown): err is Error & { status: numbe
  * Exported so dispatchers in sibling query files can reuse it without
  * reimplementing the shuffling.
  */
-export function serializeFilters(
-	filters: Record<string, unknown>
-): [string, string][] {
+export function serializeFilters(filters: Record<string, unknown>): [string, string][] {
 	const out: [string, string][] = [];
 	for (const [k, v] of Object.entries(filters)) {
 		if (v === undefined || v === null) continue;

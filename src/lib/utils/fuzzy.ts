@@ -37,7 +37,7 @@ export function fuzzyFilter<T>(
 	items: readonly T[],
 	query: string,
 	getText: (item: T) => string,
-	limit = Number.POSITIVE_INFINITY,
+	limit = Number.POSITIVE_INFINITY
 ): T[] {
 	const scored: { item: T; text: string; score: number }[] = [];
 	for (const item of items) {

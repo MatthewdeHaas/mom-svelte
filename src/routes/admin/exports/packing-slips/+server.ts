@@ -30,7 +30,7 @@ export const GET: RequestHandler = async ({ locals, url, request }) => {
 	const upstream = await internalFetch(
 		`/api/exports/packing-slips?date=${encodeURIComponent(date)}`,
 		caller,
-		{ requestId: locals.requestId },
+		{ requestId: locals.requestId }
 	);
 	if (!upstream.ok) {
 		return exportFailure(upstream, request);
@@ -38,9 +38,8 @@ export const GET: RequestHandler = async ({ locals, url, request }) => {
 	return new Response(upstream.body, {
 		status: 200,
 		headers: {
-			'Content-Type':
-				upstream.headers.get('content-type') ?? 'application/octet-stream',
-			'Content-Disposition': upstream.headers.get('content-disposition') ?? '',
-		},
+			'Content-Type': upstream.headers.get('content-type') ?? 'application/octet-stream',
+			'Content-Disposition': upstream.headers.get('content-disposition') ?? ''
+		}
 	});
 };

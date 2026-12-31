@@ -15,6 +15,6 @@ export const env: Record<string, string | undefined> = new Proxy(
 		},
 		has(_, key: string) {
 			return key in process.env;
-		},
-	},
+		}
+	}
 ) as Record<string, string | undefined>;

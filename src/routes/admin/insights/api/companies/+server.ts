@@ -4,15 +4,15 @@ import { callerFromLocals } from '$lib/server/api-client';
 import { json, error } from '@sveltejs/kit';
 
 export const GET: RequestHandler = async ({ url, locals }) => {
-  const from = url.searchParams.get('from');
-  const to = url.searchParams.get('to');
-  const dateRe = /^\d{4}-\d{2}-\d{2}$/;
+	const from = url.searchParams.get('from');
+	const to = url.searchParams.get('to');
+	const dateRe = /^\d{4}-\d{2}-\d{2}$/;
 
-  if (!from?.match(dateRe) || !to?.match(dateRe)) {
-    throw error(400, 'Provide from and to as YYYY-MM-DD');
-  }
+	if (!from?.match(dateRe) || !to?.match(dateRe)) {
+		throw error(400, 'Provide from and to as YYYY-MM-DD');
+	}
 
-  const caller = callerFromLocals(locals);
-  const data = await getCompanyBreakdown(from, to, caller);
-  return json(data);
+	const caller = callerFromLocals(locals);
+	const data = await getCompanyBreakdown(from, to, caller);
+	return json(data);
 };

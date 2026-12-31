@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 
 	// 5xx never shows the underlying message. 4xx shows what the server said,
@@ -14,7 +15,7 @@
 <main class="error-page">
 	<p class="status">{page.status}</p>
 	<h1>{message}</h1>
-	<a href="/">Back to home</a>
+	<a href={resolve('/')}>Back to home</a>
 </main>
 
 <style>

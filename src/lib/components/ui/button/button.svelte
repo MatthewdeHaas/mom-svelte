@@ -1,18 +1,14 @@
-<script lang="ts" module>
-	export { buttonVariants, type ButtonVariant, type ButtonSize, type ButtonProps } from "./button-variants.js";
-</script>
-
 <script lang="ts">
-	import { cn } from "$lib/utils.js";
-	import { buttonVariants, type ButtonProps } from "./button-variants.js";
+	import { cn } from '$lib/utils.js';
+	import { buttonVariants, type ButtonProps } from './button-variants.js';
 
 	let {
 		class: className,
-		variant = "default",
-		size = "default",
+		variant = 'default',
+		size = 'default',
 		ref = $bindable(null),
 		href = undefined,
-		type = "button",
+		type = 'button',
 		disabled,
 		children,
 		...restProps
@@ -20,18 +16,20 @@
 </script>
 
 {#if href}
+	<!-- eslint-disable svelte/no-navigation-without-resolve -->
 	<a
 		bind:this={ref}
 		data-slot="button"
 		class={cn(buttonVariants({ variant, size }), className)}
 		href={disabled ? undefined : href}
 		aria-disabled={disabled}
-		role={disabled ? "link" : undefined}
+		role={disabled ? 'link' : undefined}
 		tabindex={disabled ? -1 : undefined}
 		{...restProps}
 	>
 		{@render children?.()}
 	</a>
+	<!-- eslint-enable svelte/no-navigation-without-resolve -->
 {:else}
 	<button
 		bind:this={ref}

@@ -4,14 +4,14 @@ import { callerFromLocals } from '$lib/server/api-client';
 import { todayEST, weekBoundsEST, shiftDate } from '$lib/utils/dates';
 
 export const load: PageServerLoad = async ({ locals }) => {
-  const caller = callerFromLocals(locals);
+	const caller = callerFromLocals(locals);
 
-  const today = todayEST();
-  const { from, to } = weekBoundsEST(today);
-  const priorFrom = shiftDate(from, -7);
-  const priorTo = shiftDate(to, -7);
+	const today = todayEST();
+	const { from, to } = weekBoundsEST(today);
+	const priorFrom = shiftDate(from, -7);
+	const priorTo = shiftDate(to, -7);
 
-  const kpi = await getKPIMetrics(from, to, priorFrom, priorTo, caller);
+	const kpi = await getKPIMetrics(from, to, priorFrom, priorTo, caller);
 
-  return { kpi, weekFrom: from, weekTo: to };
+	return { kpi, weekFrom: from, weekTo: to };
 };

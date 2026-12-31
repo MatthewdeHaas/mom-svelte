@@ -7,7 +7,15 @@
 // `db` dropped and `caller` non-optional.
 // -------------------------------------------------------------------
 
-export { internalFetch, internalJson, isInternalApiError, serializeFilters, filtersToQueryString, dateToIso, normalizeBody } from './shared';
+export {
+	internalFetch,
+	internalJson,
+	isInternalApiError,
+	serializeFilters,
+	filtersToQueryString,
+	dateToIso,
+	normalizeBody
+} from './shared';
 export type { InternalCaller } from './shared';
 
 export * from './invites';

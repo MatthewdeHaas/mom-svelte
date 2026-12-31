@@ -9,9 +9,16 @@ import type {
 	MenuRecipe,
 	MenuRecipeWithName,
 	MenuWithRecipes,
-	UpdateMenu,
+	UpdateMenu
 } from '$lib/types';
-import { internalJson, internalJsonOrNull, isInternalApiError, filtersToQueryString, normalizeBody, isoToDate } from './shared';
+import {
+	internalJson,
+	internalJsonOrNull,
+	isInternalApiError,
+	filtersToQueryString,
+	normalizeBody,
+	isoToDate
+} from './shared';
 
 // -----
 // menus — GLOBAL master data (no company scoping). Admin writes, both
@@ -28,7 +35,7 @@ function hydrateMenu<T extends { start_date: unknown; end_date: unknown }>(row: 
 	return {
 		...row,
 		start_date: row.start_date == null ? null : isoToDate(row.start_date),
-		end_date: row.end_date == null ? null : isoToDate(row.end_date),
+		end_date: row.end_date == null ? null : isoToDate(row.end_date)
 	};
 }
 
@@ -63,10 +70,7 @@ export async function getMenuWithRecipes(
 	id: string,
 	caller: InternalCaller
 ): Promise<MenuWithRecipes | null> {
-	const row = await internalJsonOrNull<MenuWithRecipes>(
-		`/api/menus/${id}/with-recipes`,
-		caller
-	);
+	const row = await internalJsonOrNull<MenuWithRecipes>(`/api/menus/${id}/with-recipes`, caller);
 	return row == null ? null : hydrateMenuWithRecipes(row);
 }
 
@@ -116,16 +120,13 @@ export async function getMenuSlot(
 	const qs = filtersToQueryString({
 		cycle_week: cycleWeek,
 		day_of_week: dayOfWeek,
-		meal_category: mealCategory,
+		meal_category: mealCategory
 	});
 	return internalJsonOrNull<MenuRecipe>(`/api/menus/${menuId}/slot${qs}`, caller);
 }
 
 /** POST /api/menus — admin-only; 403 for clients. Rehydrates returned dates. */
-export async function createMenu(
-	data: InsertMenu,
-	caller: InternalCaller
-): Promise<Menu> {
+export async function createMenu(data: InsertMenu, caller: InternalCaller): Promise<Menu> {
 	const row = await internalJson<Menu>('/api/menus', caller, {
 		method: 'POST',
 		body: JSON.stringify(normalizeBody(data as unknown as Record<string, unknown>))
@@ -147,12 +148,9 @@ export async function updateMenu(
 }
 
 /** POST /api/menus/:id/deactivate — soft delete; 404 → null. */
-export async function deactivateMenu(
-	id: string,
-	caller: InternalCaller
-): Promise<Menu | null> {
+export async function deactivateMenu(id: string, caller: InternalCaller): Promise<Menu | null> {
 	const row = await internalJsonOrNull<Menu>(`/api/menus/${id}/deactivate`, caller, {
-		method: 'POST',
+		method: 'POST'
 	});
 	return row == null ? null : hydrateMenu(row);
 }
@@ -186,11 +184,11 @@ export async function clearMenuSlot(
 	const qs = filtersToQueryString({
 		cycle_week: cycleWeek,
 		day_of_week: dayOfWeek,
-		meal_category: mealCategory,
+		meal_category: mealCategory
 	});
 	try {
 		await internalJson<void>(`/api/menus/${menuId}/slot${qs}`, caller, {
-			method: 'DELETE',
+			method: 'DELETE'
 		});
 	} catch (err) {
 		if (isInternalApiError(err) && err.status === 404) return;
@@ -210,7 +208,7 @@ export async function setAllMenuSlots(
 	await internalJson<void>(`/api/menus/${menuId}/slots`, caller, {
 		method: 'PUT',
 		body: JSON.stringify({
-			slots: slots.map((s) => normalizeBody(s as unknown as Record<string, unknown>)),
-		}),
+			slots: slots.map((s) => normalizeBody(s as unknown as Record<string, unknown>))
+		})
 	});
 }

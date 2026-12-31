@@ -2,11 +2,15 @@
 
 import type { InternalCaller } from '$lib/server/api-client';
 import { ConflictError } from '$lib/server/errors';
-import type {
-	Allergen,
-	InsertAllergen,
-} from '$lib/types';
-import { internalJson, internalJsonOrNull, isInternalApiError, filtersToQueryString, normalizeBody, allergenConflictAware } from './shared';
+import type { Allergen, InsertAllergen } from '$lib/types';
+import {
+	internalJson,
+	internalJsonOrNull,
+	isInternalApiError,
+	filtersToQueryString,
+	normalizeBody,
+	allergenConflictAware
+} from './shared';
 
 // -----
 // allergens — reads are open to any authenticated caller (the client

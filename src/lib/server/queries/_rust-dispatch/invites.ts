@@ -1,11 +1,14 @@
 // Rust domain: crates/api/src/invites.rs. Split out of the former _rust-dispatch.ts.
 
 import type { InternalCaller } from '$lib/server/api-client';
-import type {
-	Invite,
-	InsertInvite,
-} from '$lib/types';
-import { internalJson, internalJsonOrNull, isInternalApiError, filtersToQueryString, normalizeBody } from './shared';
+import type { Invite, InsertInvite } from '$lib/types';
+import {
+	internalJson,
+	internalJsonOrNull,
+	isInternalApiError,
+	filtersToQueryString,
+	normalizeBody
+} from './shared';
 
 // -----
 // invites — admin-only; the Rust side 403s client callers.
@@ -30,10 +33,7 @@ export async function getInvitesByCompany(
 }
 
 /** POST /api/invites — Rust handler lowercases + trims the email. */
-export async function createInvite(
-	data: InsertInvite,
-	caller: InternalCaller
-): Promise<Invite> {
+export async function createInvite(data: InsertInvite, caller: InternalCaller): Promise<Invite> {
 	return internalJson<Invite>('/api/invites', caller, {
 		method: 'POST',
 		body: JSON.stringify(normalizeBody(data as unknown as Record<string, unknown>))

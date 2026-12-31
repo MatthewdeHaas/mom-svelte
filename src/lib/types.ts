@@ -17,7 +17,14 @@ type Narrow<T, R> = Omit<T, keyof R> & R;
 
 export type OrderSource = 'admin_manual' | 'excel_import' | 'client_portal';
 export type OrderStatus = 'pending' | 'confirmed' | 'fulfilled' | 'cancelled';
-export type DayOfWeek = 'monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday' | 'saturday' | 'sunday';
+export type DayOfWeek =
+	| 'monday'
+	| 'tuesday'
+	| 'wednesday'
+	| 'thursday'
+	| 'friday'
+	| 'saturday'
+	| 'sunday';
 export type UserRole = 'admin' | 'client';
 
 // -------------------------------------------------------------
@@ -25,8 +32,8 @@ export type UserRole = 'admin' | 'client';
 // -------------------------------------------------------------
 
 export interface Allergen {
-  id: string;
-  name: string;
+	id: string;
+	name: string;
 }
 
 export type InsertAllergen = Omit<Allergen, 'id'>;
@@ -36,21 +43,21 @@ export type InsertAllergen = Omit<Allergen, 'id'>;
 // -------------------------------------------------------------
 
 export interface Company {
-  id: string;
-  name: string;
-  contact_email: string | null;
-  phone: string | null;
-  shipping_address: string | null;
-  active: boolean;
-  created_at: Date;
+	id: string;
+	name: string;
+	contact_email: string | null;
+	phone: string | null;
+	shipping_address: string | null;
+	active: boolean;
+	created_at: Date;
 }
 
 export interface InsertCompany {
-  name: string;
-  contact_email?: string | null;
-  phone?: string | null;
-  shipping_address?: string | null;
-  active?: boolean;
+	name: string;
+	contact_email?: string | null;
+	phone?: string | null;
+	shipping_address?: string | null;
+	active?: boolean;
 }
 export type UpdateCompany = Partial<InsertCompany>;
 
@@ -59,19 +66,19 @@ export type UpdateCompany = Partial<InsertCompany>;
 // -------------------------------------------------------------
 
 export interface User {
-  id: string;           // Better Auth string UUID
-  company_id: string | null;
-  email: string;
-  name: string;
-  role: UserRole;
-  created_at: Date;
+	id: string; // Better Auth string UUID
+	company_id: string | null;
+	email: string;
+	name: string;
+	role: UserRole;
+	created_at: Date;
 }
 
 // Users are owned by Better Auth — no InsertUser type.
 // Mutations go through Better Auth APIs, not raw SQL.
 
 export interface UserWithCompany extends User {
-  company: Company | null;
+	company: Company | null;
 }
 
 // -------------------------------------------------------------
@@ -79,20 +86,20 @@ export interface UserWithCompany extends User {
 // -------------------------------------------------------------
 
 export interface Ingredient {
-  id: string;
-  name: string;
-  active: boolean;
-  cost_per_unit: number | null;
+	id: string;
+	name: string;
+	active: boolean;
+	cost_per_unit: number | null;
 }
 
 export interface InsertIngredient {
-  name: string;
-  active?: boolean;
+	name: string;
+	active?: boolean;
 }
 export type UpdateIngredient = Partial<InsertIngredient> & { cost_per_unit?: number | null };
 
 export interface IngredientWithAllergens extends Ingredient {
-  allergen: Allergen[];
+	allergen: Allergen[];
 }
 
 // -------------------------------------------------------------
@@ -118,41 +125,41 @@ export type RecipeWithIngredients = Narrow<GeneratedRecipeWithIngredients, { cre
 // -------------------------------------------------------------
 
 export interface Menu {
-  id: string;
-  name: string;
-  is_active: boolean;
-  start_date: Date | null;
-  end_date: Date | null;
-  created_at: Date;
+	id: string;
+	name: string;
+	is_active: boolean;
+	start_date: Date | null;
+	end_date: Date | null;
+	created_at: Date;
 }
 
 export interface InsertMenu {
-  name: string;
-  is_active?: boolean;
-  start_date?: Date | null;
-  end_date?: Date | null;
+	name: string;
+	is_active?: boolean;
+	start_date?: Date | null;
+	end_date?: Date | null;
 }
 export type UpdateMenu = Partial<InsertMenu>;
 
 export interface MenuRecipe {
-  id: string;
-  menu_id: string;
-  recipe_id: string;
-  cycle_week: 1 | 2 | 3 | 4;
-  day_of_week: DayOfWeek;
-  meal_category: string;
+	id: string;
+	menu_id: string;
+	recipe_id: string;
+	cycle_week: 1 | 2 | 3 | 4;
+	day_of_week: DayOfWeek;
+	meal_category: string;
 }
 
 export type InsertMenuRecipe = Omit<MenuRecipe, 'id'>;
 
 // Slot with recipe name denormalised — useful for display
 export interface MenuRecipeWithName extends MenuRecipe {
-  recipe_name: string;
-  recipe_active: boolean;
+	recipe_name: string;
+	recipe_active: boolean;
 }
 
 export interface MenuWithRecipes extends Menu {
-  recipe: MenuRecipeWithName[];
+	recipe: MenuRecipeWithName[];
 }
 
 // -------------------------------------------------------------
@@ -160,21 +167,21 @@ export interface MenuWithRecipes extends Menu {
 // -------------------------------------------------------------
 
 export interface Person {
-  id: string;
-  company_id: string;
-  name: string;
-  active: boolean;
+	id: string;
+	company_id: string;
+	name: string;
+	active: boolean;
 }
 
 export interface InsertPerson {
-  company_id: string;
-  name: string;
-  active?: boolean;
+	company_id: string;
+	name: string;
+	active?: boolean;
 }
 export type UpdatePerson = Partial<InsertPerson>;
 
 export interface PersonWithAllergens extends Person {
-  allergen: Allergen[];
+	allergen: Allergen[];
 }
 
 // -------------------------------------------------------------
@@ -182,17 +189,17 @@ export interface PersonWithAllergens extends Person {
 // -------------------------------------------------------------
 
 export interface Attendance {
-  id: string;
-  person_id: string;
-  serving_date: Date | string;
-  attending: boolean;
+	id: string;
+	person_id: string;
+	serving_date: Date | string;
+	attending: boolean;
 }
 
 export type UpsertAttendance = Omit<Attendance, 'id'>;
 
 // Useful for building headcount views
 export interface AttendanceWithPerson extends Attendance {
-  person: PersonWithAllergens;
+	person: PersonWithAllergens;
 }
 
 // -------------------------------------------------------------
@@ -209,46 +216,61 @@ import type { UpdateOrder as GeneratedUpdateOrder } from './generated/UpdateOrde
 import type { OrderSummary as GeneratedOrderSummary } from './generated/OrderSummary';
 import type { OrderDetail as GeneratedOrderDetail } from './generated/OrderDetail';
 
-export type Order = Narrow<GeneratedOrder, {
-  order_source: OrderSource;
-  status: OrderStatus;
-  serving_date: Date;
-  shipment_date: Date;
-  created_at: Date;
-}>;
+export type Order = Narrow<
+	GeneratedOrder,
+	{
+		order_source: OrderSource;
+		status: OrderStatus;
+		serving_date: Date;
+		shipment_date: Date;
+		created_at: Date;
+	}
+>;
 
-export type InsertOrder = Narrow<GeneratedInsertOrder, {
-  order_source: OrderSource;
-  status?: OrderStatus | null;
-  serving_date: Date | string;
-  shipment_date: Date | string;
-}>;
+export type InsertOrder = Narrow<
+	GeneratedInsertOrder,
+	{
+		order_source: OrderSource;
+		status?: OrderStatus | null;
+		serving_date: Date | string;
+		shipment_date: Date | string;
+	}
+>;
 
-export type UpdateOrder = Narrow<GeneratedUpdateOrder, {
-  status?: OrderStatus | null;
-  serving_date?: Date | string | null;
-  shipment_date?: Date | string | null;
-}>;
+export type UpdateOrder = Narrow<
+	GeneratedUpdateOrder,
+	{
+		status?: OrderStatus | null;
+		serving_date?: Date | string | null;
+		shipment_date?: Date | string | null;
+	}
+>;
 
 // For list views — joins just enough to avoid N+1 lookups
-export type OrderSummary = Narrow<GeneratedOrderSummary, {
-  order_source: OrderSource;
-  status: OrderStatus;
-  serving_date: Date;
-  shipment_date: Date;
-  created_at: Date;
-}>;
+export type OrderSummary = Narrow<
+	GeneratedOrderSummary,
+	{
+		order_source: OrderSource;
+		status: OrderStatus;
+		serving_date: Date;
+		shipment_date: Date;
+		created_at: Date;
+	}
+>;
 
 // For detail view — full relations
-export type OrderDetail = Narrow<GeneratedOrderDetail, {
-  order_source: OrderSource;
-  status: OrderStatus;
-  serving_date: Date;
-  shipment_date: Date;
-  created_at: Date;
-  company: Company;
-  recipe: Recipe | null;
-}>;
+export type OrderDetail = Narrow<
+	GeneratedOrderDetail,
+	{
+		order_source: OrderSource;
+		status: OrderStatus;
+		serving_date: Date;
+		shipment_date: Date;
+		created_at: Date;
+		company: Company;
+		recipe: Recipe | null;
+	}
+>;
 
 // -------------------------------------------------------------
 // EXCEL IMPORT
@@ -257,63 +279,63 @@ export type OrderDetail = Narrow<GeneratedOrderDetail, {
 // Raw shape off the sheet after column mapping, before validation.
 // All fields are unknown until Zod parses them.
 export interface ExcelRowRaw {
-  company: unknown;
-  recipe: unknown;
-  serving_date: unknown;
-  shipment_date: unknown;
-  meal_category: unknown;
-  amount: unknown;
-  portion_size: unknown;
-  day: unknown;
-  storage: unknown;
-  client: unknown;
+	company: unknown;
+	recipe: unknown;
+	serving_date: unknown;
+	shipment_date: unknown;
+	meal_category: unknown;
+	amount: unknown;
+	portion_size: unknown;
+	day: unknown;
+	storage: unknown;
+	client: unknown;
 }
 
 // Validated, parsed row — ready for DB reference lookups.
 export interface ExcelRowParsed {
-  company: string;
-  recipe: string;
-  serving_date: string;   // YYYY-MM-DD
-  shipment_date: string;  // YYYY-MM-DD
-  meal_category: string;
-  amount: number;
-  portion_size: number | null;
-  day: number | null;
-  storage: 'f' | 'c' | null;
-  client: string | null;
+	company: string;
+	recipe: string;
+	serving_date: string; // YYYY-MM-DD
+	shipment_date: string; // YYYY-MM-DD
+	meal_category: string;
+	amount: number;
+	portion_size: number | null;
+	day: number | null;
+	storage: 'f' | 'c' | null;
+	client: string | null;
 }
 
 // A row that has passed both Zod validation and DB reference checks.
 // company/recipe resolved to their UUIDs — ready for INSERT.
 export interface ExcelRowResolved {
-  company_id: string;
-  recipe_id: string;
-  serving_date: string;
-  shipment_date: string;
-  meal_category: string;
-  amount: number;
-  portion_size: number | null;
-  day: number | null;
-  frozen: boolean;
-  chilled: boolean;
-  client: string | null;
+	company_id: string;
+	recipe_id: string;
+	serving_date: string;
+	shipment_date: string;
+	meal_category: string;
+	amount: number;
+	portion_size: number | null;
+	day: number | null;
+	frozen: boolean;
+	chilled: boolean;
+	client: string | null;
 }
 
 // Result returned to the caller after an import attempt
 export interface ImportResult {
-  inserted: number;
-  skipped: number;
-  errors: ImportRowError[];
-  warnings: ImportWarning[];
+	inserted: number;
+	skipped: number;
+	errors: ImportRowError[];
+	warnings: ImportWarning[];
 }
 
 export interface ImportRowError {
-  row: number;          // 1-based row index from the sheet
-  field: string | null; // null = row-level error (e.g. company not found)
-  message: string;
-  raw_value?: string | null;
-  severity?: 'error' | 'warning';  // default 'error'
-  suggestion?: string | null;      // e.g. "Did you mean 'Chicken Breast'?"
+	row: number; // 1-based row index from the sheet
+	field: string | null; // null = row-level error (e.g. company not found)
+	message: string;
+	raw_value?: string | null;
+	severity?: 'error' | 'warning'; // default 'error'
+	suggestion?: string | null; // e.g. "Did you mean 'Chicken Breast'?"
 }
 
 /**
@@ -326,43 +348,42 @@ export interface ImportRowError {
  * line.
  */
 export type ImportWarningCode =
-  | 'item_column_ignored'
-  | 'qty_formula_ignored'
-  | 'item_recipe_mismatch'
-  | 'storage_both_set'
-  | 'storage_missing_defaulted_chilled'
-  | 'meal_case_normalized'
-  | 'boilerplate_row_stopped'
-  | 'extra_sheets_ignored'
-  | 'zero_amount_row_skipped';
+	| 'item_column_ignored'
+	| 'qty_formula_ignored'
+	| 'item_recipe_mismatch'
+	| 'storage_both_set'
+	| 'storage_missing_defaulted_chilled'
+	| 'meal_case_normalized'
+	| 'boilerplate_row_stopped'
+	| 'extra_sheets_ignored'
+	| 'zero_amount_row_skipped';
 
 export interface ImportWarning {
-  code: ImportWarningCode;
-  row: number | null;   // null = sheet-level
-  message: string;
-  details?: Record<string, string | number | null>;
+	code: ImportWarningCode;
+	row: number | null; // null = sheet-level
+	message: string;
+	details?: Record<string, string | number | null>;
 }
-
 
 // -------------------------------------------------------------
 // INVITE
 // -------------------------------------------------------------
 
 export interface Invite {
-  id: string;
-  company_id: string;
-  email: string;
-  token: string;
-  expires_at: Date;
-  used_at: Date | null;
-  created_at: Date;
+	id: string;
+	company_id: string;
+	email: string;
+	token: string;
+	expires_at: Date;
+	used_at: Date | null;
+	created_at: Date;
 }
 
 export interface InsertInvite {
-  company_id: string;
-  email: string;
-  token: string;
-  expires_at: Date;
+	company_id: string;
+	email: string;
+	token: string;
+	expires_at: Date;
 }
 
 // -------------------------------------------------------------
@@ -370,17 +391,17 @@ export interface InsertInvite {
 // -------------------------------------------------------------
 
 export interface RecipeExcelRowParsed {
-  recipe: string;
-  ingredient: string | null;
-  amount: number | null;
-  unit: string | null;
-  allergens: string | null; // comma-separated e.g. "Dairy, Gluten"
+	recipe: string;
+	ingredient: string | null;
+	amount: number | null;
+	unit: string | null;
+	allergens: string | null; // comma-separated e.g. "Dairy, Gluten"
 }
- 
+
 export interface RecipeImportResult {
-  recipes_created: number;
-  recipes_updated: number;
-  ingredients_created: number;
-  rows_processed: number;
-  errors: ImportRowError[]; // reuse existing type
+	recipes_created: number;
+	recipes_updated: number;
+	ingredients_created: number;
+	rows_processed: number;
+	errors: ImportRowError[]; // reuse existing type
 }

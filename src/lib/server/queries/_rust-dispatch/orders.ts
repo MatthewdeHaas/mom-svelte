@@ -8,10 +8,16 @@ import type {
 	OrderSource,
 	OrderStatus,
 	OrderSummary,
-	UpdateOrder,
+	UpdateOrder
 } from '$lib/types';
 import type { PaginatedResult, PaginationParams } from '../pagination';
-import { internalJson, internalJsonOrNull, filtersToQueryString, normalizeBody, isoToDate } from './shared';
+import {
+	internalJson,
+	internalJsonOrNull,
+	filtersToQueryString,
+	normalizeBody,
+	isoToDate
+} from './shared';
 
 // -----
 // orders — admin + client surface. The Rust handlers enforce the
@@ -47,14 +53,14 @@ export interface OrderFilters {
 	include_inactive?: boolean;
 }
 
-function hydrateOrder<T extends { serving_date: unknown; shipment_date: unknown; created_at: unknown }>(
-	row: T,
-): T {
+function hydrateOrder<
+	T extends { serving_date: unknown; shipment_date: unknown; created_at: unknown }
+>(row: T): T {
 	return {
 		...row,
 		serving_date: isoToDate(row.serving_date),
 		shipment_date: isoToDate(row.shipment_date),
-		created_at: isoToDate(row.created_at),
+		created_at: isoToDate(row.created_at)
 	};
 }
 
@@ -64,18 +70,16 @@ function hydrateOrderDetail(row: OrderDetail): OrderDetail {
 		...base,
 		company: {
 			...row.company,
-			created_at: isoToDate(row.company.created_at),
+			created_at: isoToDate(row.company.created_at)
 		},
-		recipe: row.recipe
-			? { ...row.recipe, created_at: isoToDate(row.recipe.created_at) }
-			: null,
+		recipe: row.recipe ? { ...row.recipe, created_at: isoToDate(row.recipe.created_at) } : null
 	};
 }
 
 /** GET /api/orders — ordered server-side; filters serialize as query params. */
 export async function getOrders(
 	filters: OrderFilters = {},
-	caller: InternalCaller,
+	caller: InternalCaller
 ): Promise<OrderSummary[]> {
 	const qs = filtersToQueryString(filters as Record<string, unknown>);
 	const rows = await internalJson<OrderSummary[]>(`/api/orders${qs}`, caller);
@@ -86,16 +90,16 @@ export async function getOrders(
 export async function getOrdersPaginated(
 	filters: OrderFilters = {},
 	pagination: PaginationParams,
-	caller: InternalCaller,
+	caller: InternalCaller
 ): Promise<PaginatedResult<OrderSummary>> {
 	const qs = filtersToQueryString({
 		...(filters as Record<string, unknown>),
 		page: pagination.page,
-		per_page: pagination.perPage,
+		per_page: pagination.perPage
 	});
 	const page = await internalJson<PaginatedResult<OrderSummary>>(
 		`/api/orders/paginated${qs}`,
-		caller,
+		caller
 	);
 	return { ...page, data: page.data.map((r) => hydrateOrder(r)) };
 }
@@ -103,7 +107,7 @@ export async function getOrdersPaginated(
 /** GET /api/orders/:id — 404 → null. */
 export async function getOrderById(
 	id: string,
-	caller: InternalCaller,
+	caller: InternalCaller
 ): Promise<OrderDetail | null> {
 	const row = await internalJsonOrNull<OrderDetail>(`/api/orders/${id}`, caller);
 	return row ? hydrateOrderDetail(row) : null;
@@ -112,7 +116,7 @@ export async function getOrderById(
 /** Convenience over `getOrders` — orders going out on a specific shipment date. */
 export async function getOrdersByShipmentDate(
 	shipmentDate: Date,
-	caller: InternalCaller,
+	caller: InternalCaller
 ): Promise<OrderSummary[]> {
 	return getOrders({ shipment_date: shipmentDate }, caller);
 }
@@ -120,29 +124,26 @@ export async function getOrdersByShipmentDate(
 /** GET /api/orders/counts — status→count map, backfill missing statuses with 0. */
 export async function getOrderCountsByStatus(
 	filters: Pick<OrderFilters, 'serving_date_from' | 'serving_date_to'> = {},
-	caller: InternalCaller,
+	caller: InternalCaller
 ): Promise<Record<OrderStatus, number>> {
 	const qs = filtersToQueryString(filters as Record<string, unknown>);
 	const raw = await internalJson<Partial<Record<OrderStatus, number>>>(
 		`/api/orders/counts${qs}`,
-		caller,
+		caller
 	);
 	return {
 		pending: raw.pending ?? 0,
 		confirmed: raw.confirmed ?? 0,
 		fulfilled: raw.fulfilled ?? 0,
-		cancelled: raw.cancelled ?? 0,
+		cancelled: raw.cancelled ?? 0
 	};
 }
 
 /** POST /api/orders — admin + client create. */
-export async function createOrder(
-	data: InsertOrder,
-	caller: InternalCaller,
-): Promise<Order> {
+export async function createOrder(data: InsertOrder, caller: InternalCaller): Promise<Order> {
 	const row = await internalJson<Order>('/api/orders', caller, {
 		method: 'POST',
-		body: JSON.stringify(normalizeBody(data as unknown as Record<string, unknown>)),
+		body: JSON.stringify(normalizeBody(data as unknown as Record<string, unknown>))
 	});
 	return hydrateOrder(row);
 }
@@ -151,11 +152,11 @@ export async function createOrder(
 export async function updateOrder(
 	id: string,
 	data: UpdateOrder,
-	caller: InternalCaller,
+	caller: InternalCaller
 ): Promise<Order | null> {
 	const row = await internalJsonOrNull<Order>(`/api/orders/${id}`, caller, {
 		method: 'PATCH',
-		body: JSON.stringify(normalizeBody(data as unknown as Record<string, unknown>)),
+		body: JSON.stringify(normalizeBody(data as unknown as Record<string, unknown>))
 	});
 	return row ? hydrateOrder(row) : null;
 }
@@ -164,34 +165,25 @@ export async function updateOrder(
  * POST /api/orders/:id/confirm — pending → confirmed. 404 (or non-pending)
  * → null, matching the SQL `WHERE status = 'pending'` row-count semantics.
  */
-export async function confirmOrder(
-	id: string,
-	caller: InternalCaller,
-): Promise<Order | null> {
+export async function confirmOrder(id: string, caller: InternalCaller): Promise<Order | null> {
 	const row = await internalJsonOrNull<Order>(`/api/orders/${id}/confirm`, caller, {
-		method: 'POST',
+		method: 'POST'
 	});
 	return row ? hydrateOrder(row) : null;
 }
 
 /** POST /api/orders/:id/fulfill — confirmed → fulfilled; 404 → null. */
-export async function fulfillOrder(
-	id: string,
-	caller: InternalCaller,
-): Promise<Order | null> {
+export async function fulfillOrder(id: string, caller: InternalCaller): Promise<Order | null> {
 	const row = await internalJsonOrNull<Order>(`/api/orders/${id}/fulfill`, caller, {
-		method: 'POST',
+		method: 'POST'
 	});
 	return row ? hydrateOrder(row) : null;
 }
 
 /** POST /api/orders/:id/cancel — pending|confirmed → cancelled; 404 → null. */
-export async function cancelOrder(
-	id: string,
-	caller: InternalCaller,
-): Promise<Order | null> {
+export async function cancelOrder(id: string, caller: InternalCaller): Promise<Order | null> {
 	const row = await internalJsonOrNull<Order>(`/api/orders/${id}/cancel`, caller, {
-		method: 'POST',
+		method: 'POST'
 	});
 	return row ? hydrateOrder(row) : null;
 }
@@ -203,12 +195,12 @@ export async function cancelOrder(
 export async function setOrdersActiveBatch(
 	ids: string[],
 	active: boolean,
-	caller: InternalCaller,
+	caller: InternalCaller
 ): Promise<string[]> {
 	if (ids.length === 0) return [];
 	return internalJson<string[]>('/api/orders/batch/active', caller, {
 		method: 'POST',
-		body: JSON.stringify({ ids, active }),
+		body: JSON.stringify({ ids, active })
 	});
 }
 
@@ -221,11 +213,11 @@ export async function setOrdersActiveBatch(
 export async function setOrderStatus(
 	id: string,
 	status: OrderStatus,
-	caller: InternalCaller,
+	caller: InternalCaller
 ): Promise<Order | null> {
 	const row = await internalJsonOrNull<Order>(`/api/orders/${id}/status`, caller, {
 		method: 'POST',
-		body: JSON.stringify({ status }),
+		body: JSON.stringify({ status })
 	});
 	return row ? hydrateOrder(row) : null;
 }
@@ -233,12 +225,12 @@ export async function setOrderStatus(
 export async function setOrdersStatusBatch(
 	ids: string[],
 	status: OrderStatus,
-	caller: InternalCaller,
+	caller: InternalCaller
 ): Promise<Order[]> {
 	if (ids.length === 0) return [];
 	const rows = await internalJson<Order[]>('/api/orders/batch/status', caller, {
 		method: 'POST',
-		body: JSON.stringify({ ids, status }),
+		body: JSON.stringify({ ids, status })
 	});
 	return rows.map((r) => hydrateOrder(r));
 }

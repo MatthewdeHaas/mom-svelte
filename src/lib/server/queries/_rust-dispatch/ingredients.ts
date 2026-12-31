@@ -3,7 +3,14 @@
 import type { InternalCaller } from '$lib/server/api-client';
 import { ConflictError } from '$lib/server/errors';
 import type { PaginatedResult, PaginationParams } from '../pagination';
-import { internalJson, internalJsonOrNull, isInternalApiError, filtersToQueryString, normalizeBody, ingredientConflictAware } from './shared';
+import {
+	internalJson,
+	internalJsonOrNull,
+	isInternalApiError,
+	filtersToQueryString,
+	normalizeBody,
+	ingredientConflictAware
+} from './shared';
 
 // -------------------------------------------------------------------
 // INGREDIENTS — admin-only master data
@@ -22,12 +29,12 @@ import type {
 	Ingredient,
 	InsertIngredient,
 	UpdateIngredient,
-	IngredientWithAllergens,
+	IngredientWithAllergens
 } from '$lib/types';
 
 export async function getIngredients(
 	opts: { includeInactive?: boolean } = {},
-	caller: InternalCaller,
+	caller: InternalCaller
 ): Promise<Ingredient[]> {
 	const qs = filtersToQueryString({ include_inactive: opts.includeInactive });
 	return internalJson<Ingredient[]>(`/api/ingredients${qs}`, caller);
@@ -40,7 +47,7 @@ export async function getIngredientNames(caller: InternalCaller): Promise<string
 export async function getIngredientById(
 	id: string,
 	opts: { includeInactive?: boolean } = {},
-	caller: InternalCaller,
+	caller: InternalCaller
 ): Promise<Ingredient | null> {
 	const qs = filtersToQueryString({ include_inactive: opts.includeInactive });
 	return internalJsonOrNull<Ingredient>(`/api/ingredients/${id}${qs}`, caller);
@@ -49,18 +56,18 @@ export async function getIngredientById(
 export async function getIngredientWithAllergens(
 	id: string,
 	opts: { includeInactive?: boolean } = {},
-	caller: InternalCaller,
+	caller: InternalCaller
 ): Promise<IngredientWithAllergens | null> {
 	const qs = filtersToQueryString({ include_inactive: opts.includeInactive });
 	return internalJsonOrNull<IngredientWithAllergens>(
 		`/api/ingredients/${id}/with-allergens${qs}`,
-		caller,
+		caller
 	);
 }
 
 export async function getIngredientsWithAllergens(
 	opts: { includeInactive?: boolean } = {},
-	caller: InternalCaller,
+	caller: InternalCaller
 ): Promise<IngredientWithAllergens[]> {
 	const qs = filtersToQueryString({ include_inactive: opts.includeInactive });
 	return internalJson<IngredientWithAllergens[]>(`/api/ingredients/with-allergens${qs}`, caller);
@@ -69,34 +76,34 @@ export async function getIngredientsWithAllergens(
 export async function getIngredientsWithAllergensPaginated(
 	opts: { includeInactive?: boolean; search?: string },
 	pagination: PaginationParams,
-	caller: InternalCaller,
+	caller: InternalCaller
 ): Promise<PaginatedResult<IngredientWithAllergens>> {
 	const qs = filtersToQueryString({
 		include_inactive: opts.includeInactive,
 		search: opts.search,
 		page: pagination.page,
-		per_page: pagination.perPage,
+		per_page: pagination.perPage
 	});
 	return internalJson<PaginatedResult<IngredientWithAllergens>>(
 		`/api/ingredients/paginated${qs}`,
-		caller,
+		caller
 	);
 }
 
 export async function createIngredient(
 	data: InsertIngredient,
-	caller: InternalCaller,
+	caller: InternalCaller
 ): Promise<Ingredient> {
 	return ingredientConflictAware<Ingredient>('/api/ingredients', caller, {
 		method: 'POST',
-		body: JSON.stringify(normalizeBody(data as unknown as Record<string, unknown>)),
+		body: JSON.stringify(normalizeBody(data as unknown as Record<string, unknown>))
 	});
 }
 
 export async function updateIngredient(
 	id: string,
 	data: UpdateIngredient,
-	caller: InternalCaller,
+	caller: InternalCaller
 ): Promise<Ingredient | null> {
 	// Preserve three-state cost_per_unit: present+value → set, present+null →
 	// clear, absent → leave alone. `normalizeBody` strips `undefined` but lets
@@ -107,7 +114,7 @@ export async function updateIngredient(
 	try {
 		return await internalJson<Ingredient>(`/api/ingredients/${id}`, caller, {
 			method: 'PATCH',
-			body: JSON.stringify(normalizeBody(body)),
+			body: JSON.stringify(normalizeBody(body))
 		});
 	} catch (err) {
 		if (isInternalApiError(err) && err.status === 404) return null;
@@ -120,48 +127,40 @@ export async function updateIngredient(
 
 export async function deactivateIngredient(
 	id: string,
-	caller: InternalCaller,
+	caller: InternalCaller
 ): Promise<Ingredient | null> {
 	return internalJsonOrNull<Ingredient>(`/api/ingredients/${id}/deactivate`, caller, {
-		method: 'POST',
+		method: 'POST'
 	});
 }
 
 export async function addIngredientAllergen(
 	ingredientId: string,
 	allergenId: string,
-	caller: InternalCaller,
+	caller: InternalCaller
 ): Promise<void> {
-	await internalJson<void>(
-		`/api/ingredients/${ingredientId}/allergens/${allergenId}`,
-		caller,
-		{ method: 'POST' },
-	);
+	await internalJson<void>(`/api/ingredients/${ingredientId}/allergens/${allergenId}`, caller, {
+		method: 'POST'
+	});
 }
 
 export async function removeIngredientAllergen(
 	ingredientId: string,
 	allergenId: string,
-	caller: InternalCaller,
+	caller: InternalCaller
 ): Promise<void> {
-	await internalJson<void>(
-		`/api/ingredients/${ingredientId}/allergens/${allergenId}`,
-		caller,
-		{ method: 'DELETE' },
-	);
+	await internalJson<void>(`/api/ingredients/${ingredientId}/allergens/${allergenId}`, caller, {
+		method: 'DELETE'
+	});
 }
 
 export async function setIngredientAllergens(
 	ingredientId: string,
 	allergenIds: string[],
-	caller: InternalCaller,
+	caller: InternalCaller
 ): Promise<void> {
-	await internalJson<void>(
-		`/api/ingredients/${ingredientId}/allergens`,
-		caller,
-		{
-			method: 'PUT',
-			body: JSON.stringify({ allergen_ids: allergenIds }),
-		},
-	);
+	await internalJson<void>(`/api/ingredients/${ingredientId}/allergens`, caller, {
+		method: 'PUT',
+		body: JSON.stringify({ allergen_ids: allergenIds })
+	});
 }

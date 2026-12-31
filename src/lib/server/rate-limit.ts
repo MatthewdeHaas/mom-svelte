@@ -4,7 +4,7 @@
  */
 
 interface RateLimitEntry {
-  timestamps: number[];
+	timestamps: number[];
 }
 
 const stores = new Map<string, Map<string, RateLimitEntry>>();
@@ -14,25 +14,25 @@ const stores = new Map<string, Map<string, RateLimitEntry>>();
  * @returns true if the request should be BLOCKED
  */
 export function isRateLimited(
-  bucket: string,
-  key: string,
-  maxRequests: number,
-  windowMs: number
+	bucket: string,
+	key: string,
+	maxRequests: number,
+	windowMs: number
 ): boolean {
-  if (!stores.has(bucket)) stores.set(bucket, new Map());
-  const store = stores.get(bucket)!;
+	if (!stores.has(bucket)) stores.set(bucket, new Map());
+	const store = stores.get(bucket)!;
 
-  const now = Date.now();
-  const entry = store.get(key) ?? { timestamps: [] };
+	const now = Date.now();
+	const entry = store.get(key) ?? { timestamps: [] };
 
-  // Remove expired timestamps
-  entry.timestamps = entry.timestamps.filter((t) => now - t < windowMs);
+	// Remove expired timestamps
+	entry.timestamps = entry.timestamps.filter((t) => now - t < windowMs);
 
-  if (entry.timestamps.length >= maxRequests) {
-    return true; // blocked
-  }
+	if (entry.timestamps.length >= maxRequests) {
+		return true; // blocked
+	}
 
-  entry.timestamps.push(now);
-  store.set(key, entry);
-  return false; // allowed
+	entry.timestamps.push(now);
+	store.set(key, entry);
+	return false; // allowed
 }

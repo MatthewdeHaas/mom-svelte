@@ -2,14 +2,16 @@
 
 import type { InternalCaller } from '$lib/server/api-client';
 import { ConflictError } from '$lib/server/errors';
-import type {
-	Company,
-	InsertCompany,
-	UpdateCompany,
-	UserWithCompany,
-} from '$lib/types';
+import type { Company, InsertCompany, UpdateCompany, UserWithCompany } from '$lib/types';
 import type { PaginatedResult, PaginationParams } from '../pagination';
-import { internalJson, internalJsonOrNull, isInternalApiError, filtersToQueryString, normalizeBody, companyConflictAware } from './shared';
+import {
+	internalJson,
+	internalJsonOrNull,
+	isInternalApiError,
+	filtersToQueryString,
+	normalizeBody,
+	companyConflictAware
+} from './shared';
 
 // -----
 // companies — admin surface + client-can-read-own-company. The Rust
@@ -36,16 +38,13 @@ export async function getCompaniesPaginated(
 		include_inactive: opts.includeInactive,
 		search: opts.search,
 		page: pagination.page,
-		per_page: pagination.perPage,
+		per_page: pagination.perPage
 	});
 	return internalJson<PaginatedResult<Company>>(`/api/companies/paginated${qs}`, caller);
 }
 
 /** GET /api/companies/:id — 404 → null (preserves TS semantics). */
-export async function getCompanyById(
-	id: string,
-	caller: InternalCaller
-): Promise<Company | null> {
+export async function getCompanyById(id: string, caller: InternalCaller): Promise<Company | null> {
 	return internalJsonOrNull<Company>(`/api/companies/${id}`, caller);
 }
 
@@ -67,10 +66,7 @@ export async function getUsersByCompany(
 }
 
 /** POST /api/companies — 409 → ConflictError with the SQL-path message. */
-export async function createCompany(
-	data: InsertCompany,
-	caller: InternalCaller
-): Promise<Company> {
+export async function createCompany(data: InsertCompany, caller: InternalCaller): Promise<Company> {
 	return companyConflictAware<Company>('/api/companies', caller, {
 		method: 'POST',
 		body: JSON.stringify(normalizeBody(data as unknown as Record<string, unknown>))
@@ -110,6 +106,6 @@ export async function deactivateCompany(
 	caller: InternalCaller
 ): Promise<Company | null> {
 	return internalJsonOrNull<Company>(`/api/companies/${id}/deactivate`, caller, {
-		method: 'POST',
+		method: 'POST'
 	});
 }

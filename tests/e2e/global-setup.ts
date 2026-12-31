@@ -14,10 +14,10 @@ import { join } from 'path';
  * Playwright's addCookies takes the plain (not URL-encoded) value.
  */
 function signToken(rawToken: string, secret: string): string {
-  const hmac = createHmac('sha256', secret);
-  hmac.update(rawToken);
-  const sig = hmac.digest('base64');
-  return `${rawToken}.${sig}`;
+	const hmac = createHmac('sha256', secret);
+	hmac.update(rawToken);
+	const sig = hmac.digest('base64');
+	return `${rawToken}.${sig}`;
 }
 
 export const E2E_ADMIN_EMAIL = 'e2e-admin@test.internal';
@@ -53,48 +53,48 @@ export const E2E_INGREDIENT_NAME = '__e2e_test_ingredient__';
 export const E2E_ALLERGEN_NAME = '__e2e_test_allergen__';
 
 function makePool() {
-  return new Pool({
-    connectionString: `postgresql://${process.env.POSTGRES_USER}:${process.env.POSTGRES_PASSWORD}@${process.env.POSTGRES_HOST ?? 'localhost'}:5432/${process.env.POSTGRES_DB}`,
-  });
+	return new Pool({
+		connectionString: `postgresql://${process.env.POSTGRES_USER}:${process.env.POSTGRES_PASSWORD}@${process.env.POSTGRES_HOST ?? 'localhost'}:5432/${process.env.POSTGRES_DB}`
+	});
 }
 
 async function cleanup(pool: Pool) {
-  const emails = [E2E_ADMIN_EMAIL, E2E_CLIENT_EMAIL, E2E_PENDING_EMAIL];
-  // Sessions cascade-delete from "user" via ON DELETE CASCADE, but delete
-  // explicitly to be safe in case constraints differ between environments.
-  await pool.query(
-    `DELETE FROM "session" WHERE "userId" IN (SELECT id FROM "user" WHERE email = ANY($1))`,
-    [emails]
-  );
-  await pool.query(`DELETE FROM "user" WHERE email = ANY($1)`, [emails]);
-  // Export test data: order → recipe_ingredient → recipe/ingredient/allergen
-  await pool.query(
-    `DELETE FROM "order" WHERE company_id IN (SELECT id FROM company WHERE name = $1)`,
-    [E2E_COMPANY_NAME]
-  );
-  await pool.query(
-    `DELETE FROM recipe_ingredient WHERE recipe_id IN (SELECT id FROM recipe WHERE name = $1)`,
-    [E2E_RECIPE_NAME]
-  );
-  await pool.query(`DELETE FROM recipe WHERE name = $1`, [E2E_RECIPE_NAME]);
-  await pool.query(`DELETE FROM recipe WHERE name = $1`, [E2E_EMPTY_RECIPE_NAME]);
-  await pool.query(
-    `DELETE FROM ingredient_allergen WHERE ingredient_id IN (SELECT id FROM ingredient WHERE name = $1)`,
-    [E2E_INGREDIENT_NAME]
-  );
-  await pool.query(`DELETE FROM ingredient WHERE name = $1`, [E2E_INGREDIENT_NAME]);
-  await pool.query(`DELETE FROM allergen WHERE name = $1`, [E2E_ALLERGEN_NAME]);
-  await pool.query(`DELETE FROM company WHERE name = $1`, [E2E_COMPANY_NAME]);
-  // Client portal fixtures: menus and invite tokens
-  await pool.query(`DELETE FROM invite WHERE token = ANY($1)`, [
-    [E2E_INVITE_TOKEN, E2E_INVITE_TOKEN_UNAUTH, E2E_INVITE_TOKEN_EXPIRED, E2E_INVITE_TOKEN_USED],
-  ]);
-  await pool.query(
-    `DELETE FROM menu_recipe WHERE menu_id IN (SELECT id FROM menu WHERE name = $1)`,
-    [E2E_MENU_NAME]
-  );
-  await pool.query(`DELETE FROM menu WHERE name = $1`, [E2E_MENU_NAME]);
-  await pool.query(`DELETE FROM recipe WHERE name = $1`, [E2E_MENU_RECIPE_NAME]);
+	const emails = [E2E_ADMIN_EMAIL, E2E_CLIENT_EMAIL, E2E_PENDING_EMAIL];
+	// Sessions cascade-delete from "user" via ON DELETE CASCADE, but delete
+	// explicitly to be safe in case constraints differ between environments.
+	await pool.query(
+		`DELETE FROM "session" WHERE "userId" IN (SELECT id FROM "user" WHERE email = ANY($1))`,
+		[emails]
+	);
+	await pool.query(`DELETE FROM "user" WHERE email = ANY($1)`, [emails]);
+	// Export test data: order → recipe_ingredient → recipe/ingredient/allergen
+	await pool.query(
+		`DELETE FROM "order" WHERE company_id IN (SELECT id FROM company WHERE name = $1)`,
+		[E2E_COMPANY_NAME]
+	);
+	await pool.query(
+		`DELETE FROM recipe_ingredient WHERE recipe_id IN (SELECT id FROM recipe WHERE name = $1)`,
+		[E2E_RECIPE_NAME]
+	);
+	await pool.query(`DELETE FROM recipe WHERE name = $1`, [E2E_RECIPE_NAME]);
+	await pool.query(`DELETE FROM recipe WHERE name = $1`, [E2E_EMPTY_RECIPE_NAME]);
+	await pool.query(
+		`DELETE FROM ingredient_allergen WHERE ingredient_id IN (SELECT id FROM ingredient WHERE name = $1)`,
+		[E2E_INGREDIENT_NAME]
+	);
+	await pool.query(`DELETE FROM ingredient WHERE name = $1`, [E2E_INGREDIENT_NAME]);
+	await pool.query(`DELETE FROM allergen WHERE name = $1`, [E2E_ALLERGEN_NAME]);
+	await pool.query(`DELETE FROM company WHERE name = $1`, [E2E_COMPANY_NAME]);
+	// Client portal fixtures: menus and invite tokens
+	await pool.query(`DELETE FROM invite WHERE token = ANY($1)`, [
+		[E2E_INVITE_TOKEN, E2E_INVITE_TOKEN_UNAUTH, E2E_INVITE_TOKEN_EXPIRED, E2E_INVITE_TOKEN_USED]
+	]);
+	await pool.query(
+		`DELETE FROM menu_recipe WHERE menu_id IN (SELECT id FROM menu WHERE name = $1)`,
+		[E2E_MENU_NAME]
+	);
+	await pool.query(`DELETE FROM menu WHERE name = $1`, [E2E_MENU_NAME]);
+	await pool.query(`DELETE FROM recipe WHERE name = $1`, [E2E_MENU_RECIPE_NAME]);
 }
 
 /**
@@ -112,305 +112,304 @@ async function cleanup(pool: Pool) {
  * repo root (or source `.direnv/flake-profile-*.rc`) and retry.
  */
 function buildRustApi() {
-  // CI downloads the binary that its own build job produced and tested, so
-  // it must not be recompiled here. PREBUILT_RUST_API=1 is set only in the
-  // e2e job of ci.yaml. Local runs are unchanged.
-  if (process.env.PREBUILT_RUST_API === '1') {
-    const bin = join(process.cwd(), 'admin-operations-rust', 'target', 'release', 'api');
-    if (!existsSync(bin)) {
-      throw new Error(`globalSetup: PREBUILT_RUST_API=1 but ${bin} is missing`);
-    }
-    console.log(`[globalSetup] using prebuilt ${bin}`);
-    return;
-  }
-  const rustDir = join(process.cwd(), 'admin-operations-rust');
-  if (!existsSync(rustDir)) {
-    throw new Error(`globalSetup: ${rustDir} not found — Rust workspace missing`);
-  }
-  console.log('[globalSetup] cargo build --release -p api …');
-  execSync('cargo build --release -p api', {
-    cwd: rustDir,
-    stdio: 'inherit',
-  });
+	// CI downloads the binary that its own build job produced and tested, so
+	// it must not be recompiled here. PREBUILT_RUST_API=1 is set only in the
+	// e2e job of ci.yaml. Local runs are unchanged.
+	if (process.env.PREBUILT_RUST_API === '1') {
+		const bin = join(process.cwd(), 'admin-operations-rust', 'target', 'release', 'api');
+		if (!existsSync(bin)) {
+			throw new Error(`globalSetup: PREBUILT_RUST_API=1 but ${bin} is missing`);
+		}
+		console.log(`[globalSetup] using prebuilt ${bin}`);
+		return;
+	}
+	const rustDir = join(process.cwd(), 'admin-operations-rust');
+	if (!existsSync(rustDir)) {
+		throw new Error(`globalSetup: ${rustDir} not found — Rust workspace missing`);
+	}
+	console.log('[globalSetup] cargo build --release -p api …');
+	execSync('cargo build --release -p api', {
+		cwd: rustDir,
+		stdio: 'inherit'
+	});
 }
 
 export default async function globalSetup() {
-  // Pre-build the Rust API binary before Playwright spawns webServers.
-  // Playwright awaits globalSetup fully before launching webServers, so the
-  // binary is guaranteed to exist by the time the Rust webServer command
-  // tries to exec it.
-  buildRustApi();
+	// Pre-build the Rust API binary before Playwright spawns webServers.
+	// Playwright awaits globalSetup fully before launching webServers, so the
+	// binary is guaranteed to exist by the time the Rust webServer command
+	// tries to exec it.
+	buildRustApi();
 
-  const pool = makePool();
+	const pool = makePool();
 
-  try {
-    // Clean up any leftover state from a previous interrupted run.
-    // Migrations are applied by CI (`./api migrate` step) and
-    // re-applied idempotently on Rust webServer boot — nothing for
-    // globalSetup to reconcile now that Rust is the sole migrator.
-    await cleanup(pool);
+	try {
+		// Clean up any leftover state from a previous interrupted run.
+		// Migrations are applied by CI (`./api migrate` step) and
+		// re-applied idempotently on Rust webServer boot — nothing for
+		// globalSetup to reconcile now that Rust is the sole migrator.
+		await cleanup(pool);
 
-    // --- Company ---
-    const companyId = randomUUID();
-    await pool.query(
-      `INSERT INTO company (id, name, active, shipping_address)
+		// --- Company ---
+		const companyId = randomUUID();
+		await pool.query(
+			`INSERT INTO company (id, name, active, shipping_address)
        VALUES ($1, $2, true, '123 Test Street, Test City')`,
-      [companyId, E2E_COMPANY_NAME]
-    );
+			[companyId, E2E_COMPANY_NAME]
+		);
 
-    // --- Admin user ---
-    const adminId = randomUUID();
-    await pool.query(
-      `INSERT INTO "user" (id, name, email, "emailVerified", role, "createdAt", "updatedAt")
+		// --- Admin user ---
+		const adminId = randomUUID();
+		await pool.query(
+			`INSERT INTO "user" (id, name, email, "emailVerified", role, "createdAt", "updatedAt")
        VALUES ($1, 'E2E Admin', $2, true, 'admin', now(), now())`,
-      [adminId, E2E_ADMIN_EMAIL]
-    );
+			[adminId, E2E_ADMIN_EMAIL]
+		);
 
-    // --- Client user assigned to the test company ---
-    const clientId = randomUUID();
-    await pool.query(
-      `INSERT INTO "user" (id, name, email, "emailVerified", role, company_id, "createdAt", "updatedAt")
+		// --- Client user assigned to the test company ---
+		const clientId = randomUUID();
+		await pool.query(
+			`INSERT INTO "user" (id, name, email, "emailVerified", role, company_id, "createdAt", "updatedAt")
        VALUES ($1, 'E2E Client', $2, true, 'user', $3, now(), now())`,
-      [clientId, E2E_CLIENT_EMAIL, companyId]
-    );
+			[clientId, E2E_CLIENT_EMAIL, companyId]
+		);
 
-    // --- Client user with no company (pending access) ---
-    const pendingId = randomUUID();
-    await pool.query(
-      `INSERT INTO "user" (id, name, email, "emailVerified", role, "createdAt", "updatedAt")
+		// --- Client user with no company (pending access) ---
+		const pendingId = randomUUID();
+		await pool.query(
+			`INSERT INTO "user" (id, name, email, "emailVerified", role, "createdAt", "updatedAt")
        VALUES ($1, 'E2E Pending', $2, true, 'user', now(), now())`,
-      [pendingId, E2E_PENDING_EMAIL]
-    );
+			[pendingId, E2E_PENDING_EMAIL]
+		);
 
-    // --- Sessions: one per test user, valid for 7 days ---
-    // Better Auth stores the raw token in the DB but the cookie must be signed:
-    //   cookie value = encodeURIComponent(`${rawToken}.${base64HmacSha256(rawToken, secret)}`)
-    const secret = process.env.BETTER_AUTH_SECRET ?? 'e2e-test-secret';
-    const adminRaw = randomBytes(32).toString('hex');
-    const clientRaw = randomBytes(32).toString('hex');
-    const pendingRaw = randomBytes(32).toString('hex');
-    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+		// --- Sessions: one per test user, valid for 7 days ---
+		// Better Auth stores the raw token in the DB but the cookie must be signed:
+		//   cookie value = encodeURIComponent(`${rawToken}.${base64HmacSha256(rawToken, secret)}`)
+		const secret = process.env.BETTER_AUTH_SECRET ?? 'e2e-test-secret';
+		const adminRaw = randomBytes(32).toString('hex');
+		const clientRaw = randomBytes(32).toString('hex');
+		const pendingRaw = randomBytes(32).toString('hex');
+		const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
 
-    for (const [userId, rawToken] of [
-      [adminId, adminRaw],
-      [clientId, clientRaw],
-      [pendingId, pendingRaw],
-    ] as [string, string][]) {
-      await pool.query(
-        `INSERT INTO "session" (id, "expiresAt", token, "createdAt", "updatedAt", "userId")
+		for (const [userId, rawToken] of [
+			[adminId, adminRaw],
+			[clientId, clientRaw],
+			[pendingId, pendingRaw]
+		] as [string, string][]) {
+			await pool.query(
+				`INSERT INTO "session" (id, "expiresAt", token, "createdAt", "updatedAt", "userId")
          VALUES ($1, $2, $3, now(), now(), $4)`,
-        [randomUUID(), expiresAt, rawToken, userId]
-      );
-    }
+				[randomUUID(), expiresAt, rawToken, userId]
+			);
+		}
 
-    // Store the signed cookie values so fixtures can inject them directly.
-    const adminToken = signToken(adminRaw, secret);
-    const clientToken = signToken(clientRaw, secret);
-    const pendingToken = signToken(pendingRaw, secret);
+		// Store the signed cookie values so fixtures can inject them directly.
+		const adminToken = signToken(adminRaw, secret);
+		const clientToken = signToken(clientRaw, secret);
+		const pendingToken = signToken(pendingRaw, secret);
 
-    // --- Persist tokens so fixtures can inject them as cookies ---
-    const stateDir = join(process.cwd(), 'tests/e2e/.auth');
-    mkdirSync(stateDir, { recursive: true });
-    writeFileSync(
-      join(stateDir, 'state.json'),
-      JSON.stringify({ adminToken, clientToken, pendingToken, companyId }, null, 2)
-    );
+		// --- Persist tokens so fixtures can inject them as cookies ---
+		const stateDir = join(process.cwd(), 'tests/e2e/.auth');
+		mkdirSync(stateDir, { recursive: true });
+		writeFileSync(
+			join(stateDir, 'state.json'),
+			JSON.stringify({ adminToken, clientToken, pendingToken, companyId }, null, 2)
+		);
 
-    // --- Export test seed data ---
-    // allergen → ingredient → recipe → recipe_ingredient → order
-    // serving_date = shipment_date = E2E_EXPORT_DATE (2099-01-15)
-    // ingredient amount per recipe = 2 kg, order amount = 3 → shopping list total = 6 kg
-    const allergenId = randomUUID();
-    await pool.query(
-      `INSERT INTO allergen (id, name) VALUES ($1, $2)`,
-      [allergenId, E2E_ALLERGEN_NAME]
-    );
+		// --- Export test seed data ---
+		// allergen → ingredient → recipe → recipe_ingredient → order
+		// serving_date = shipment_date = E2E_EXPORT_DATE (2099-01-15)
+		// ingredient amount per recipe = 2 kg, order amount = 3 → shopping list total = 6 kg
+		const allergenId = randomUUID();
+		await pool.query(`INSERT INTO allergen (id, name) VALUES ($1, $2)`, [
+			allergenId,
+			E2E_ALLERGEN_NAME
+		]);
 
-    const ingredientId = randomUUID();
-    await pool.query(
-      `INSERT INTO ingredient (id, name, active) VALUES ($1, $2, true)`,
-      [ingredientId, E2E_INGREDIENT_NAME]
-    );
+		const ingredientId = randomUUID();
+		await pool.query(`INSERT INTO ingredient (id, name, active) VALUES ($1, $2, true)`, [
+			ingredientId,
+			E2E_INGREDIENT_NAME
+		]);
 
-    await pool.query(
-      `INSERT INTO ingredient_allergen (ingredient_id, allergen_id) VALUES ($1, $2)`,
-      [ingredientId, allergenId]
-    );
+		await pool.query(
+			`INSERT INTO ingredient_allergen (ingredient_id, allergen_id) VALUES ($1, $2)`,
+			[ingredientId, allergenId]
+		);
 
-    const recipeId = randomUUID();
-    await pool.query(
-      `INSERT INTO recipe (id, name, active, created_at, updated_at)
+		const recipeId = randomUUID();
+		await pool.query(
+			`INSERT INTO recipe (id, name, active, created_at, updated_at)
        VALUES ($1, $2, true, now(), now())`,
-      [recipeId, E2E_RECIPE_NAME]
-    );
+			[recipeId, E2E_RECIPE_NAME]
+		);
 
-    // 2 kg of E2E ingredient per recipe serving
-    await pool.query(
-      `INSERT INTO recipe_ingredient (recipe_id, ingredient_id, amount, unit)
+		// 2 kg of E2E ingredient per recipe serving
+		await pool.query(
+			`INSERT INTO recipe_ingredient (recipe_id, ingredient_id, amount, unit)
        VALUES ($1, $2, 2, 'kg')`,
-      [recipeId, ingredientId]
-    );
+			[recipeId, ingredientId]
+		);
 
-    // 1 order: amount=3, portion_size=2000 g, frozen=false, chilled=true
-    // The recipe's only mass ingredient is 2 kg, so the batch is 2 kg and the
-    // order produces 2000 g × 3 = 6 kg of it: shopping list = 6 kg.
-    await pool.query(
-      `INSERT INTO "order" (id, company_id, recipe_id, created_by, order_source, status,
+		// 1 order: amount=3, portion_size=2000 g, frozen=false, chilled=true
+		// The recipe's only mass ingredient is 2 kg, so the batch is 2 kg and the
+		// order produces 2000 g × 3 = 6 kg of it: shopping list = 6 kg.
+		await pool.query(
+			`INSERT INTO "order" (id, company_id, recipe_id, created_by, order_source, status,
          meal_category, amount, portion_size, serving_date, shipment_date, frozen, chilled)
        VALUES ($1, $2, $3, $4, 'admin_manual', 'confirmed',
          'lunch', 3, 2000, $5, $5, false, true)`,
-      [randomUUID(), companyId, recipeId, adminId, E2E_EXPORT_DATE]
-    );
+			[randomUUID(), companyId, recipeId, adminId, E2E_EXPORT_DATE]
+		);
 
-    // Empty recipe (no ingredient lines) with one confirmed order on its own
-    // date. The shopping list must refuse it with a readable 400.
-    const emptyRecipeId = randomUUID();
-    await pool.query(
-      `INSERT INTO recipe (id, name, active, created_at, updated_at)
+		// Empty recipe (no ingredient lines) with one confirmed order on its own
+		// date. The shopping list must refuse it with a readable 400.
+		const emptyRecipeId = randomUUID();
+		await pool.query(
+			`INSERT INTO recipe (id, name, active, created_at, updated_at)
        VALUES ($1, $2, true, now(), now())`,
-      [emptyRecipeId, E2E_EMPTY_RECIPE_NAME]
-    );
-    await pool.query(
-      `INSERT INTO "order" (id, company_id, recipe_id, created_by, order_source, status,
+			[emptyRecipeId, E2E_EMPTY_RECIPE_NAME]
+		);
+		await pool.query(
+			`INSERT INTO "order" (id, company_id, recipe_id, created_by, order_source, status,
          meal_category, amount, portion_size, serving_date, shipment_date, frozen, chilled)
        VALUES ($1, $2, $3, $4, 'admin_manual', 'confirmed',
          'lunch', 1, 1000, $5, $5, false, true)`,
-      [randomUUID(), companyId, emptyRecipeId, adminId, E2E_EMPTY_RECIPE_DATE]
-    );
+			[randomUUID(), companyId, emptyRecipeId, adminId, E2E_EMPTY_RECIPE_DATE]
+		);
 
-    // ---------------------------------------------------------------
-    // Client portal seed data
-    // ---------------------------------------------------------------
+		// ---------------------------------------------------------------
+		// Client portal seed data
+		// ---------------------------------------------------------------
 
-    // A recipe that will appear in the test menu
-    const menuRecipeId = randomUUID();
-    await pool.query(
-      `INSERT INTO recipe (id, name, active, created_at, updated_at)
+		// A recipe that will appear in the test menu
+		const menuRecipeId = randomUUID();
+		await pool.query(
+			`INSERT INTO recipe (id, name, active, created_at, updated_at)
        VALUES ($1, $2, true, now(), now())`,
-      [menuRecipeId, E2E_MENU_RECIPE_NAME]
-    );
+			[menuRecipeId, E2E_MENU_RECIPE_NAME]
+		);
 
-    // A menu active from today spanning 28 days, with one slot on each
-    // cycle_week=1, day_of_week matching today+1 (tomorrow, guaranteed future).
-    // We pick 'monday' as a concrete day — tests that need a specific date
-    // must compute the next monday dynamically.
-    const menuId = randomUUID();
-    const todayStr = new Date().toISOString().slice(0, 10);
-    // end_date = today + 56 days (well past the 4-week look-ahead)
-    const horizonStr = new Date(Date.now() + 56 * 86400000).toISOString().slice(0, 10);
-    await pool.query(
-      `INSERT INTO menu (id, name, is_active, start_date, end_date, created_at)
+		// A menu active from today spanning 28 days, with one slot on each
+		// cycle_week=1, day_of_week matching today+1 (tomorrow, guaranteed future).
+		// We pick 'monday' as a concrete day — tests that need a specific date
+		// must compute the next monday dynamically.
+		const menuId = randomUUID();
+		const todayStr = new Date().toISOString().slice(0, 10);
+		// end_date = today + 56 days (well past the 4-week look-ahead)
+		const horizonStr = new Date(Date.now() + 56 * 86400000).toISOString().slice(0, 10);
+		await pool.query(
+			`INSERT INTO menu (id, name, is_active, start_date, end_date, created_at)
        VALUES ($1, $2, true, $3, $4, now())`,
-      [menuId, E2E_MENU_NAME, todayStr, horizonStr]
-    );
+			[menuId, E2E_MENU_NAME, todayStr, horizonStr]
+		);
 
-    // Add a slot for every day-of-week so tests can hit the menu on any day.
-    // cycle_week=1 for all — the test menu is a simple 1-week repeating cycle.
-    const days = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'];
-    for (const day of days) {
-      await pool.query(
-        `INSERT INTO menu_recipe (id, menu_id, recipe_id, cycle_week, day_of_week, meal_category)
+		// Add a slot for every day-of-week so tests can hit the menu on any day.
+		// cycle_week=1 for all — the test menu is a simple 1-week repeating cycle.
+		const days = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'];
+		for (const day of days) {
+			await pool.query(
+				`INSERT INTO menu_recipe (id, menu_id, recipe_id, cycle_week, day_of_week, meal_category)
          VALUES ($1, $2, $3, 1, $4, 'Lunch')`,
-        [randomUUID(), menuId, menuRecipeId, day]
-      );
-    }
+				[randomUUID(), menuId, menuRecipeId, day]
+			);
+		}
 
-    // A confirmed order for the client — serving_date = next weekday
-    // (Mon-Fri) within the menu horizon. The seeded `menu_recipe` only
-    // has slots for weekdays, so the "already-ordered" test needs the
-    // order to land on a day the menu actually renders. Picking the
-    // nearest Mon-Fri from today keeps the test stable regardless of
-    // what day of the week the suite runs.
-    const nextWeekday = new Date();
-    nextWeekday.setUTCHours(0, 0, 0, 0);
-    do {
-      nextWeekday.setUTCDate(nextWeekday.getUTCDate() + 1);
-    } while (nextWeekday.getUTCDay() === 0 || nextWeekday.getUTCDay() === 6);
-    const nextWeekdayStr = nextWeekday.toISOString().slice(0, 10);
-    await pool.query(
-      `INSERT INTO "order" (id, company_id, recipe_id, created_by, order_source, status,
+		// A confirmed order for the client — serving_date = next weekday
+		// (Mon-Fri) within the menu horizon. The seeded `menu_recipe` only
+		// has slots for weekdays, so the "already-ordered" test needs the
+		// order to land on a day the menu actually renders. Picking the
+		// nearest Mon-Fri from today keeps the test stable regardless of
+		// what day of the week the suite runs.
+		const nextWeekday = new Date();
+		nextWeekday.setUTCHours(0, 0, 0, 0);
+		do {
+			nextWeekday.setUTCDate(nextWeekday.getUTCDate() + 1);
+		} while (nextWeekday.getUTCDay() === 0 || nextWeekday.getUTCDay() === 6);
+		const nextWeekdayStr = nextWeekday.toISOString().slice(0, 10);
+		await pool.query(
+			`INSERT INTO "order" (id, company_id, recipe_id, created_by, order_source, status,
          meal_category, amount, serving_date, shipment_date, frozen, chilled)
        VALUES ($1, $2, $3, $4, 'client_portal', 'confirmed',
          'Lunch', 10, $5, $5, false, false)`,
-      [randomUUID(), companyId, menuRecipeId, clientId, nextWeekdayStr]
-    );
+			[randomUUID(), companyId, menuRecipeId, clientId, nextWeekdayStr]
+		);
 
-    // Invite tokens for invite flow tests
-    // 1. Valid, unused token pointing to the test company
-    await pool.query(
-      `INSERT INTO invite (id, company_id, email, token, expires_at)
+		// Invite tokens for invite flow tests
+		// 1. Valid, unused token pointing to the test company
+		await pool.query(
+			`INSERT INTO invite (id, company_id, email, token, expires_at)
        VALUES ($1, $2, 'invited@test.internal', $3, now() + interval '48 hours')`,
-      [randomUUID(), companyId, E2E_INVITE_TOKEN]
-    );
-    // 1b. Second valid token used only by the unauthenticated-redirect test
-    //     (the primary token is consumed by the pending-user stamp test)
-    await pool.query(
-      `INSERT INTO invite (id, company_id, email, token, expires_at)
+			[randomUUID(), companyId, E2E_INVITE_TOKEN]
+		);
+		// 1b. Second valid token used only by the unauthenticated-redirect test
+		//     (the primary token is consumed by the pending-user stamp test)
+		await pool.query(
+			`INSERT INTO invite (id, company_id, email, token, expires_at)
        VALUES ($1, $2, 'invited2@test.internal', $3, now() + interval '48 hours')`,
-      [randomUUID(), companyId, E2E_INVITE_TOKEN_UNAUTH]
-    );
-    // 2. Expired token
-    await pool.query(
-      `INSERT INTO invite (id, company_id, email, token, expires_at)
+			[randomUUID(), companyId, E2E_INVITE_TOKEN_UNAUTH]
+		);
+		// 2. Expired token
+		await pool.query(
+			`INSERT INTO invite (id, company_id, email, token, expires_at)
        VALUES ($1, $2, 'expired@test.internal', $3, now() - interval '1 hour')`,
-      [randomUUID(), companyId, E2E_INVITE_TOKEN_EXPIRED]
-    );
-    // 3. Already-used token
-    await pool.query(
-      `INSERT INTO invite (id, company_id, email, token, expires_at, used_at)
+			[randomUUID(), companyId, E2E_INVITE_TOKEN_EXPIRED]
+		);
+		// 3. Already-used token
+		await pool.query(
+			`INSERT INTO invite (id, company_id, email, token, expires_at, used_at)
        VALUES ($1, $2, 'used@test.internal', $3, now() + interval '48 hours', now())`,
-      [randomUUID(), companyId, E2E_INVITE_TOKEN_USED]
-    );
+			[randomUUID(), companyId, E2E_INVITE_TOKEN_USED]
+		);
 
-    // Persist extra IDs needed by tests
-    const state = JSON.parse(
-      (await import('fs')).readFileSync(join(process.cwd(), 'tests/e2e/.auth/state.json'), 'utf-8')
-    );
-    (await import('fs')).writeFileSync(
-      join(process.cwd(), 'tests/e2e/.auth/state.json'),
-      JSON.stringify({ ...state, menuId, menuRecipeId, nextWeekdayStr }, null, 2)
-    );
+		// Persist extra IDs needed by tests
+		const state = JSON.parse(
+			(await import('fs')).readFileSync(join(process.cwd(), 'tests/e2e/.auth/state.json'), 'utf-8')
+		);
+		(await import('fs')).writeFileSync(
+			join(process.cwd(), 'tests/e2e/.auth/state.json'),
+			JSON.stringify({ ...state, menuId, menuRecipeId, nextWeekdayStr }, null, 2)
+		);
 
-    // Pre-warm Vite dev-mode routes so the first browser navigation to each
-    // route doesn't trigger an SSR HMR reload that cancels in-flight navigations.
-    const baseUrl = process.env.PLAYWRIGHT_BASE_URL ?? 'http://localhost:5174';
-    const warmupRoutes = [
-      '/client',
-      '/client/roster',
-      `/client/roster/${companyId}`, // intentionally 404 — still compiles the module
-      '/client/menu',
-      '/client/orders',
-      '/client/orders/new',
-      '/client/attendance',
-      '/client/settings',
-      '/admin',
-      '/admin/companies',
-      `/admin/companies/${companyId}`,
-      '/admin/orders',
-      '/admin/orders/import',
-      '/admin/ingredients',
-      '/invite/warmup-placeholder',
-      '/login',
-    ];
-    await Promise.allSettled(
-      warmupRoutes.map((path) =>
-        fetch(`${baseUrl}${path}`, { signal: AbortSignal.timeout(8000) }).catch(() => {})
-      )
-    );
-    // Give Vite a moment to finish any SSR invalidation signals before tests begin
-    await new Promise((resolve) => setTimeout(resolve, 500));
+		// Pre-warm Vite dev-mode routes so the first browser navigation to each
+		// route doesn't trigger an SSR HMR reload that cancels in-flight navigations.
+		const baseUrl = process.env.PLAYWRIGHT_BASE_URL ?? 'http://localhost:5174';
+		const warmupRoutes = [
+			'/client',
+			'/client/roster',
+			`/client/roster/${companyId}`, // intentionally 404 — still compiles the module
+			'/client/menu',
+			'/client/orders',
+			'/client/orders/new',
+			'/client/attendance',
+			'/client/settings',
+			'/admin',
+			'/admin/companies',
+			`/admin/companies/${companyId}`,
+			'/admin/orders',
+			'/admin/orders/import',
+			'/admin/ingredients',
+			'/invite/warmup-placeholder',
+			'/login'
+		];
+		await Promise.allSettled(
+			warmupRoutes.map((path) =>
+				fetch(`${baseUrl}${path}`, { signal: AbortSignal.timeout(8000) }).catch(() => {})
+			)
+		);
+		// Give Vite a moment to finish any SSR invalidation signals before tests begin
+		await new Promise((resolve) => setTimeout(resolve, 500));
+	} finally {
+		await pool.end();
+	}
 
-  } finally {
-    await pool.end();
-  }
-
-  // Playwright calls the returned function as globalTeardown
-  return async () => {
-    const pool = makePool();
-    try {
-      await cleanup(pool);
-    } finally {
-      await pool.end();
-    }
-  };
+	// Playwright calls the returned function as globalTeardown
+	return async () => {
+		const pool = makePool();
+		try {
+			await cleanup(pool);
+		} finally {
+			await pool.end();
+		}
+	};
 }

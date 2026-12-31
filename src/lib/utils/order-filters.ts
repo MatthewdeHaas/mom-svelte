@@ -32,7 +32,7 @@ export function emptyOrderFilters(): OrderListFilters {
 		shipment_to: '',
 		frozen: '',
 		chilled: '',
-		include_inactive: false,
+		include_inactive: false
 	};
 }
 
@@ -60,7 +60,7 @@ export function parseOrderFilters(sp: URLSearchParams): OrderListFilters {
 		shipment_to: sp.get('shipment_to') ?? '',
 		frozen: tri(sp.get('frozen')),
 		chilled: tri(sp.get('chilled')),
-		include_inactive: sp.get('include_inactive') === 'true',
+		include_inactive: sp.get('include_inactive') === 'true'
 	};
 }
 

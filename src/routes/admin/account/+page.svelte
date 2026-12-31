@@ -18,12 +18,24 @@
 		</label>
 		<label>
 			New password
-			<input type="password" name="newPassword" autocomplete="new-password" minlength="10" required />
+			<input
+				type="password"
+				name="newPassword"
+				autocomplete="new-password"
+				minlength="10"
+				required
+			/>
 			<span class="hint">At least 10 characters.</span>
 		</label>
 		<label>
 			Confirm new password
-			<input type="password" name="confirmPassword" autocomplete="new-password" minlength="10" required />
+			<input
+				type="password"
+				name="confirmPassword"
+				autocomplete="new-password"
+				minlength="10"
+				required
+			/>
 		</label>
 		<button type="submit">Change password</button>
 	</form>

@@ -24,7 +24,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 async function forward(
 	locals: App.Locals,
 	path: string,
-	errorKey: string,
+	errorKey: string
 ): Promise<Response | ReturnType<typeof fail>> {
 	const caller = callerFromLocals(locals);
 	const upstream = await internalFetch(path, caller, { requestId: locals.requestId });
@@ -33,15 +33,14 @@ async function forward(
 		return fail(upstream.status, { [errorKey]: message });
 	}
 	// Byte-pump: forward body + content-type + attachment disposition.
-	const contentType =
-		upstream.headers.get('content-type') ?? 'application/octet-stream';
+	const contentType = upstream.headers.get('content-type') ?? 'application/octet-stream';
 	const disposition = upstream.headers.get('content-disposition') ?? '';
 	return new Response(upstream.body, {
 		status: 200,
 		headers: {
 			'Content-Type': contentType,
-			'Content-Disposition': disposition,
-		},
+			'Content-Disposition': disposition
+		}
 	});
 }
 
@@ -55,7 +54,7 @@ export const actions: Actions = {
 		return forward(
 			locals,
 			`/api/exports/production-order?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
-			'productionOrderError',
+			'productionOrderError'
 		);
 	},
 
@@ -68,7 +67,7 @@ export const actions: Actions = {
 		return forward(
 			locals,
 			`/api/exports/shopping-list?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
-			'shoppingListError',
+			'shoppingListError'
 		);
 	},
 
@@ -83,7 +82,7 @@ export const actions: Actions = {
 		return forward(
 			locals,
 			`/api/exports/packing-slips?date=${encodeURIComponent(weekOf)}`,
-			'packingSlipsError',
+			'packingSlipsError'
 		);
-	},
+	}
 };

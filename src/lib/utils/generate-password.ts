@@ -9,6 +9,6 @@ import { randomBytes } from 'node:crypto';
  * cleanly without URL encoding surprises.
  */
 export function generatePassword(): string {
-  // 11 random bytes → 14.6 base64url chars → slice to exactly 14.
-  return randomBytes(11).toString('base64url').slice(0, 14);
+	// 11 random bytes → 14.6 base64url chars → slice to exactly 14.
+	return randomBytes(11).toString('base64url').slice(0, 14);
 }
