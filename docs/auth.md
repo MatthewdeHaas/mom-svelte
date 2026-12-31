@@ -11,9 +11,11 @@ handles passwords or sessions. It trusts the identity SvelteKit forwards.
 
 - **Email and password** is the live path. Password policy: at least 10
   characters, auto sign-in after sign-up.
-- **Magic link** is configured in the Better Auth plugin list. The login
-  page only shows the magic-link option in development builds. Production
-  stays on passwords until the sending domain is verified with Resend.
+- **Magic link** is the recovery path. The login page offers it under the
+  password form, in every build. It only sends to emails already in the
+  `user` table. Sending needs `RESEND_API_KEY` and `EMAIL_FROM`. Resend's
+  sandbox sender `onboarding@resend.dev` only delivers to the Resend account's
+  own address, so the owner can use it before a domain is verified.
 - **Throttle:** a `before` hook in `auth.ts` allows 5 failed password attempts
   per email in 15 minutes. Magic links are limited to 3 per email in 15
   minutes. Both counters are in memory, so a restart clears them.
