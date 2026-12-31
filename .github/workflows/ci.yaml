@@ -1,24 +1,153 @@
 name: CI
 
+# PR-only verification. Every run builds the Rust API and web payloads
+# (cached by Nix, so an unchanged input costs no compile) and uploads them
+# keyed by the PR head's git tree SHA. `release.yaml` looks them up by tree
+# after a squash merge, so the binary that was built is the one published.
+#
+# Tests are gated separately from builds:
+#   - Rust tests run only when Rust-relevant paths change.
+#   - Web tests run only when web-relevant paths change.
+#   - E2E runs for every non-docs change, because it exercises both payloads.
+# A skipped test gate reports success, so branch protection is satisfied.
+
 on:
   pull_request:
     branches: [main]
   workflow_dispatch:
 
 env:
-  SKIP_UNIVERSAL: '^(docs/|.*\.md$|\.github/workflows/(deploy|release)\.yaml$|LICENSE$|\.gitignore$|\.editorconfig$|\.github/CODEOWNERS$|\.github/ISSUE_TEMPLATE/|\.github/PULL_REQUEST_TEMPLATE\.md$)'
-  SKIP_FOR_RUST: '^(docs/|.*\.md$|\.github/workflows/(deploy|release)\.yaml$|LICENSE$|\.gitignore$|\.editorconfig$|\.github/CODEOWNERS$|\.github/ISSUE_TEMPLATE/|\.github/PULL_REQUEST_TEMPLATE\.md$|src/|tests/|static/|package\.json$|pnpm-lock\.yaml$|svelte\.config\.js$|vite\.config\.ts$|playwright\.config\.ts$|tsconfig\.json$|tailwind\.config\.(js|ts|cjs)$|postcss\.config\.(js|ts|cjs)$)'
-  SKIP_FOR_NODE: '^(docs/|.*\.md$|\.github/workflows/(deploy|release)\.yaml$|LICENSE$|\.gitignore$|\.editorconfig$|\.github/CODEOWNERS$|\.github/ISSUE_TEMPLATE/|\.github/PULL_REQUEST_TEMPLATE\.md$|admin-operations-rust/)'
+  # Build and e2e gate. MUST mirror the `paths-ignore` list in release.yaml,
+  # or a main push could find no artifact for its tree.
+  SKIP_UNIVERSAL: '^(docs/|.*\.md$|LICENSE$|\.gitignore$|\.editorconfig$|\.github/CODEOWNERS$|\.github/ISSUE_TEMPLATE/|\.github/PULL_REQUEST_TEMPLATE\.md$)'
+  # Rust tests skip when every changed path is outside the Rust build inputs.
+  # The binary is built from admin-operations-rust/ and static/, plus
+  # flake.nix and flake.lock (not listed here, so they always count).
+  SKIP_RUST_TESTS: '^(docs/|.*\.md$|LICENSE$|\.gitignore$|\.editorconfig$|\.github/CODEOWNERS$|\.github/ISSUE_TEMPLATE/|\.github/PULL_REQUEST_TEMPLATE\.md$|src/|tests/|package\.json$|pnpm-lock\.yaml$|svelte\.config\.js$|vite\.config\.ts$|playwright\.config\.ts$|tsconfig\.json$|tailwind\.config\.(js|ts|cjs)$|postcss\.config\.(js|ts|cjs)$|\.github/workflows/(deploy|release)\.yaml$)'
+  # Web tests skip when every changed path is outside the web build and the
+  # schema. The web tests use the migrations, which are embedded in the Rust
+  # binary, so admin-operations-rust/migrations/ is not listed here.
+  SKIP_WEB_TESTS: '^(docs/|.*\.md$|LICENSE$|\.gitignore$|\.editorconfig$|\.github/CODEOWNERS$|\.github/ISSUE_TEMPLATE/|\.github/PULL_REQUEST_TEMPLATE\.md$|admin-operations-rust/(crates/|Cargo\.toml$|Cargo\.lock$|\.cargo/|rust-toolchain\.toml$|railway\.toml$)|\.github/workflows/(deploy|release)\.yaml$)'
 
 jobs:
-  ci:
-    name: Typecheck & Test
+  rust:
+    name: Rust API (fmt, clippy, test, build)
     runs-on: ubuntu-latest
-    needs: [build-api]
+    outputs:
+      tree: ${{ steps.tree.outputs.tree }}
 
     services:
       postgres:
-        image: postgres:18
+        image: postgres:18@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: meals_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      POSTGRES_USER: test
+      POSTGRES_PASSWORD: test
+      POSTGRES_DB: meals_test
+      POSTGRES_HOST: localhost
+      DATABASE_URL: postgres://test:test@localhost:5432/meals_test
+
+    steps:
+      - name: Checkout (shallow, so path-gate action is on disk)
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 1
+
+      - name: Path gate (build)
+        id: gate
+        uses: ./.github/actions/path-gate
+        with:
+          skip-pattern: ${{ env.SKIP_UNIVERSAL }}
+
+      - name: Path gate (Rust tests)
+        id: gate-tests
+        uses: ./.github/actions/path-gate
+        with:
+          skip-pattern: ${{ env.SKIP_RUST_TESTS }}
+
+      - name: Check out PR head (not the merge commit)
+        if: steps.gate.outputs.run == 'true'
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: git checkout --detach "$HEAD_SHA"
+
+      - name: Install Nix
+        if: steps.gate.outputs.run == 'true'
+        uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
+
+      - name: Magic Nix Cache
+        if: steps.gate.outputs.run == 'true'
+        uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7 # v15
+
+      - name: Rust toolchain cache
+        if: steps.gate-tests.outputs.run == 'true'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: admin-operations-rust
+
+      - name: Run migrations (seeds schema for Rust tests)
+        if: steps.gate-tests.outputs.run == 'true'
+        working-directory: admin-operations-rust
+        run: nix develop ..#default --command sqlx migrate run --source migrations
+
+      - name: cargo fmt --check
+        if: steps.gate-tests.outputs.run == 'true'
+        working-directory: admin-operations-rust
+        run: nix develop ..#default --command cargo fmt --all --check
+
+      - name: cargo clippy -D warnings
+        if: steps.gate-tests.outputs.run == 'true'
+        working-directory: admin-operations-rust
+        run: nix develop ..#default --command cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: cargo nextest run --workspace
+        if: steps.gate-tests.outputs.run == 'true'
+        working-directory: admin-operations-rust
+        run: nix develop ..#default --command cargo nextest run --workspace
+
+      - name: Build Rust API (static-musl) via Nix
+        if: steps.gate.outputs.run == 'true'
+        run: nix build .#api-static --print-build-logs
+
+      - name: Stage binary and tree id
+        id: tree
+        if: steps.gate.outputs.run == 'true'
+        run: |
+          mkdir -p artifact
+          cp -L result/bin/api artifact/api
+          chmod +x artifact/api
+          sha256sum artifact/api
+          echo "tree=$(git rev-parse HEAD^{tree})" >> "$GITHUB_OUTPUT"
+
+      # Uploaded last, so the artifact exists only if every check above passed.
+      - name: Upload Rust API binary
+        if: steps.gate.outputs.run == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rust-api-${{ steps.tree.outputs.tree }}
+          path: artifact/api
+          retention-days: 30
+          if-no-files-found: error
+
+  web:
+    name: Web (typecheck, unit tests, build)
+    runs-on: ubuntu-latest
+    needs: [rust]
+
+    services:
+      postgres:
+        image: postgres:18@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc
         env:
           POSTGRES_USER: test
           POSTGRES_PASSWORD: test
@@ -46,273 +175,63 @@ jobs:
 
     steps:
       - name: Checkout (shallow, so path-gate action is on disk)
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           fetch-depth: 1
 
-      - name: Path gate
-        id: gate
-        uses: ./.github/actions/path-gate
-        with:
-          skip-pattern: ${{ env.SKIP_FOR_NODE }}
-
-      - name: Setup Node
-        if: steps.gate.outputs.run == 'true'
-        uses: actions/setup-node@v6
-        with:
-          node-version: 26
-
-      - name: Setup pnpm
-        if: steps.gate.outputs.run == 'true'
-        uses: pnpm/action-setup@v6
-        with:
-          version: 10
-          run_install: false
-
-      - name: Get pnpm store directory
-        if: steps.gate.outputs.run == 'true'
-        id: pnpm-cache
-        run: echo "STORE_PATH=$(pnpm store path --silent)" >> $GITHUB_OUTPUT
-
-      - name: Cache pnpm store
-        if: steps.gate.outputs.run == 'true'
-        uses: actions/cache@v5
-        with:
-          path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
-          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
-          restore-keys: |
-            ${{ runner.os }}-pnpm-store-
-
-      - name: Install dependencies
-        if: steps.gate.outputs.run == 'true'
-        run: pnpm install --frozen-lockfile
-
-      - name: Lint migrations
-        if: steps.gate.outputs.run == 'true'
-        run: pnpm run lint:migrations
-
-      - name: Download Rust API binary
-        if: steps.gate.outputs.run == 'true'
-        uses: actions/download-artifact@v4
-        with:
-          name: rust-api-binary
-          path: admin-operations-rust/target/release
-      - name: Make binary executable
-        if: steps.gate.outputs.run == 'true'
-        run: chmod +x admin-operations-rust/target/release/api
-
-      - name: Run migrations
-        if: steps.gate.outputs.run == 'true'
-        run: ./admin-operations-rust/target/release/api migrate
-
-      - name: Typecheck
-        if: steps.gate.outputs.run == 'true'
-        run: pnpm run check
-
-      - name: Test
-        if: steps.gate.outputs.run == 'true'
-        run: pnpm run test
-
-  rust-ci:
-    name: Rust fmt / clippy / sqlx / test
-    runs-on: ubuntu-latest
-
-    services:
-      postgres:
-        image: postgres:18
-        env:
-          POSTGRES_USER: test
-          POSTGRES_PASSWORD: test
-          POSTGRES_DB: meals_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-
-    env:
-      POSTGRES_USER: test
-      POSTGRES_PASSWORD: test
-      POSTGRES_DB: meals_test
-      POSTGRES_HOST: localhost
-      DATABASE_URL: postgres://test:test@localhost:5432/meals_test
-
-    steps:
-      - name: Checkout (shallow, so path-gate action is on disk)
-        uses: actions/checkout@v6
-        with:
-          fetch-depth: 1
-
-      - name: Path gate
-        id: gate
-        uses: ./.github/actions/path-gate
-        with:
-          skip-pattern: ${{ env.SKIP_FOR_RUST }}
-
-      - name: Install Nix
-        if: steps.gate.outputs.run == 'true'
-        uses: DeterminateSystems/nix-installer-action@main
-
-      - name: Magic Nix Cache
-        if: steps.gate.outputs.run == 'true'
-        uses: DeterminateSystems/magic-nix-cache-action@main
-
-      - name: Rust toolchain cache
-        if: steps.gate.outputs.run == 'true'
-        uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: admin-operations-rust
-
-      - name: Setup Node
-        if: steps.gate.outputs.run == 'true'
-        uses: actions/setup-node@v6
-        with:
-          node-version: 26
-
-      - name: Setup pnpm
-        if: steps.gate.outputs.run == 'true'
-        uses: pnpm/action-setup@v6
-        with:
-          version: 10
-          run_install: false
-
-      - name: Get pnpm store directory
-        if: steps.gate.outputs.run == 'true'
-        id: pnpm-cache
-        run: echo "STORE_PATH=$(pnpm store path --silent)" >> $GITHUB_OUTPUT
-
-      - name: Cache pnpm store
-        if: steps.gate.outputs.run == 'true'
-        uses: actions/cache@v5
-        with:
-          path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
-          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
-          restore-keys: |
-            ${{ runner.os }}-pnpm-store-
-
-      - name: Install dependencies
-        if: steps.gate.outputs.run == 'true'
-        run: pnpm install --frozen-lockfile
-
-      - name: Run migrations (seeds schema for Rust tests)
-        if: steps.gate.outputs.run == 'true'
-        working-directory: admin-operations-rust
-        run: nix develop ..#default --command sqlx migrate run --source migrations
-
-      - name: cargo fmt --check
-        if: steps.gate.outputs.run == 'true'
-        working-directory: admin-operations-rust
-        run: nix develop ..#default --command cargo fmt --check
-
-      - name: cargo clippy -D warnings
-        if: steps.gate.outputs.run == 'true'
-        working-directory: admin-operations-rust
-        run: nix develop ..#default --command cargo clippy --workspace --all-targets -- -D warnings
-
-      - name: cargo test --workspace
-        if: steps.gate.outputs.run == 'true'
-        working-directory: admin-operations-rust
-        run: nix develop ..#default --command cargo test --workspace
-
-  build-api:
-    name: Build Rust API binary
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout (shallow, so path-gate action is on disk)
-        uses: actions/checkout@v6
-        with:
-          fetch-depth: 1
-
-      - name: Path gate
+      - name: Path gate (build)
         id: gate
         uses: ./.github/actions/path-gate
         with:
           skip-pattern: ${{ env.SKIP_UNIVERSAL }}
 
-      - name: Install Nix
-        if: steps.gate.outputs.run == 'true'
-        uses: DeterminateSystems/nix-installer-action@main
-
-      - name: Magic Nix Cache
-        if: steps.gate.outputs.run == 'true'
-        uses: DeterminateSystems/magic-nix-cache-action@main
-
-      - name: Build Rust API (static-musl) via Nix
-        if: steps.gate.outputs.run == 'true'
-        run: nix build .#api-static --print-build-logs
-
-      - name: Stage binary for upload
-        if: steps.gate.outputs.run == 'true'
-        run: |
-          mkdir -p artifact
-          cp result/bin/api artifact/api
-          chmod +w artifact/api
-
-      - name: Upload Rust API binary
-        if: steps.gate.outputs.run == 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: rust-api-binary
-          path: artifact/api
-          retention-days: 1
-          if-no-files-found: error
-
-  rust-unit:
-    name: Rust unit tests (no DB)
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout (shallow, so path-gate action is on disk)
-        uses: actions/checkout@v6
-        with:
-          fetch-depth: 1
-
-      - name: Path gate
-        id: gate
+      - name: Path gate (web tests)
+        id: gate-tests
         uses: ./.github/actions/path-gate
         with:
-          skip-pattern: ${{ env.SKIP_FOR_RUST }}
+          skip-pattern: ${{ env.SKIP_WEB_TESTS }}
+
+      - name: Check out PR head (not the merge commit)
+        if: steps.gate.outputs.run == 'true'
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: git checkout --detach "$HEAD_SHA"
 
       - name: Install Nix
         if: steps.gate.outputs.run == 'true'
-        uses: DeterminateSystems/nix-installer-action@main
+        uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
 
       - name: Magic Nix Cache
         if: steps.gate.outputs.run == 'true'
-        uses: DeterminateSystems/magic-nix-cache-action@main
+        uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7 # v15
 
-      - name: Rust toolchain cache
+      # The same derivation Release wraps in an image. Cached by Nix when the
+      # web sources are unchanged.
+      - name: Build web app via Nix
         if: steps.gate.outputs.run == 'true'
-        uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: admin-operations-rust
-          shared-key: unit
-          cache-on-failure: true
+        run: nix build .#web --print-build-logs
 
       - name: Setup Node
-        if: steps.gate.outputs.run == 'true'
-        uses: actions/setup-node@v6
+        if: steps.gate-tests.outputs.run == 'true'
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 26
 
       - name: Setup pnpm
-        if: steps.gate.outputs.run == 'true'
-        uses: pnpm/action-setup@v6
+        if: steps.gate-tests.outputs.run == 'true'
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 10
           run_install: false
 
       - name: Get pnpm store directory
-        if: steps.gate.outputs.run == 'true'
+        if: steps.gate-tests.outputs.run == 'true'
         id: pnpm-cache
         run: echo "STORE_PATH=$(pnpm store path --silent)" >> $GITHUB_OUTPUT
 
       - name: Cache pnpm store
-        if: steps.gate.outputs.run == 'true'
-        uses: actions/cache@v5
+        if: steps.gate-tests.outputs.run == 'true'
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
           key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
@@ -320,13 +239,51 @@ jobs:
             ${{ runner.os }}-pnpm-store-
 
       - name: Install dependencies
-        if: steps.gate.outputs.run == 'true'
+        if: steps.gate-tests.outputs.run == 'true'
         run: pnpm install --frozen-lockfile
 
-      - name: cargo nextest (pure crates)
+      - name: Lint migrations
+        if: steps.gate-tests.outputs.run == 'true'
+        run: pnpm run lint:migrations
+
+      - name: Download Rust API binary
+        if: steps.gate-tests.outputs.run == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: rust-api-${{ needs.rust.outputs.tree }}
+          path: admin-operations-rust/target/release
+
+      - name: Make binary executable
+        if: steps.gate-tests.outputs.run == 'true'
+        run: chmod +x admin-operations-rust/target/release/api
+
+      - name: Run migrations
+        if: steps.gate-tests.outputs.run == 'true'
+        run: ./admin-operations-rust/target/release/api migrate
+
+      - name: Typecheck
+        if: steps.gate-tests.outputs.run == 'true'
+        run: pnpm run check
+
+      - name: Test
+        if: steps.gate-tests.outputs.run == 'true'
+        run: pnpm run test
+
+      # Uploaded last, so the artifact exists only if every check above passed.
+      - name: Stage web payload
         if: steps.gate.outputs.run == 'true'
-        working-directory: admin-operations-rust
-        run: nix develop ..#default --command cargo nextest run -p excel -p pdf -p domain --lib
+        run: |
+          mkdir -p artifact
+          tar -C result/ -cf artifact/web.tar .
+
+      - name: Upload web payload
+        if: steps.gate.outputs.run == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-${{ needs.rust.outputs.tree }}
+          path: artifact/web.tar
+          retention-days: 30
+          if-no-files-found: error
 
   e2e:
     name: E2E Tests
@@ -334,11 +291,11 @@ jobs:
     # support for `install chromium --with-deps`. Revisit when Playwright
     # adds support.
     runs-on: ubuntu-24.04
-    needs: [ci, rust-ci, build-api]
+    needs: [rust, web]
 
     services:
       postgres:
-        image: postgres:18
+        image: postgres:18@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc
         env:
           POSTGRES_USER: test
           POSTGRES_PASSWORD: test
@@ -365,7 +322,7 @@ jobs:
 
     steps:
       - name: Checkout (shallow, so path-gate action is on disk)
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           fetch-depth: 1
 
@@ -375,15 +332,21 @@ jobs:
         with:
           skip-pattern: ${{ env.SKIP_UNIVERSAL }}
 
+      - name: Check out PR head (not the merge commit)
+        if: steps.gate.outputs.run == 'true'
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: git checkout --detach "$HEAD_SHA"
+
       - name: Setup Node
         if: steps.gate.outputs.run == 'true'
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 26
 
       - name: Setup pnpm
         if: steps.gate.outputs.run == 'true'
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 10
           run_install: false
@@ -395,7 +358,7 @@ jobs:
 
       - name: Cache pnpm store
         if: steps.gate.outputs.run == 'true'
-        uses: actions/cache@v5
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
           key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
@@ -412,10 +375,11 @@ jobs:
 
       - name: Download Rust API binary
         if: steps.gate.outputs.run == 'true'
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: rust-api-binary
+          name: rust-api-${{ needs.rust.outputs.tree }}
           path: admin-operations-rust/target/release
+
       - name: Make binary executable
         if: steps.gate.outputs.run == 'true'
         run: chmod +x admin-operations-rust/target/release/api
@@ -433,7 +397,7 @@ jobs:
 
       - name: Upload Playwright report
         if: failure() && steps.gate.outputs.run == 'true'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report
           path: playwright-report/
@@ -441,7 +405,7 @@ jobs:
 
       - name: Upload Rust API log
         if: failure() && steps.gate.outputs.run == 'true'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rust-api-log
           path: /tmp/rust-api.log
