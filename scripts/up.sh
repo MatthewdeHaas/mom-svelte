@@ -23,7 +23,7 @@
 #
 # Admin login: `api seed-admin --reset-password` runs on every up.sh (idempotent).
 # Credentials come from .env:
-#   ADMIN_EMAILS / ADMIN_EMAIL   — who to seed as admin
+#   OWNER_EMAIL                  — the owner: seeded as admin, the only one who manages the team
 #   ADMIN_INITIAL_PASSWORD       — their initial password (REQUIRED
 #                                  for password login; if unset,
 #                                  seed-admin creates the user row
@@ -105,7 +105,7 @@ if [ -f "$REPO_ROOT/.env" ]; then
   export POSTGRES_PORT="${POSTGRES_PORT:-5432}"
   export DATABASE_URL="postgresql://${POSTGRES_USER_V}:${POSTGRES_PASSWORD_V}@localhost:${POSTGRES_PORT}/${POSTGRES_DB_V}"
   export INTERNAL_AUTH_SECRET="$INTERNAL_AUTH_SECRET_V"
-  export ADMIN_EMAILS="$(env_get ADMIN_EMAILS)"
+  export OWNER_EMAIL="$(env_get OWNER_EMAIL)"
   export ADMIN_INITIAL_PASSWORD="$(env_get ADMIN_INITIAL_PASSWORD)"
 fi
 

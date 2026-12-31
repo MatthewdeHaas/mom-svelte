@@ -31,7 +31,7 @@ handles passwords or sessions. It trusts the identity SvelteKit forwards.
 ## Roles
 
 `user.role` is `admin` or a regular user. Regular users are the clients.
-This value is the only source of access. `ADMIN_EMAILS` only affects email
+This value is the only source of access. `OWNER_EMAIL` only affects email
 wording.
 
 - The login page reads the role from `getSession()` and routes admins to
@@ -43,14 +43,16 @@ wording.
 
 Three ways, one role change each:
 
-- **Bootstrap** — `api seed-admin` creates the users in `ADMIN_EMAILS` on an
+- **Bootstrap** — `api seed-admin` creates the users in `OWNER_EMAIL` on an
   empty or new database. It does not run at container start. An existing
   password is never changed unless `--reset-password` is passed, and only
   `scripts/up.sh` passes it, for local development.
-- **Team page** — `/admin/team`, backed by `/api/admins`. An existing admin
-  adds an email, which sets the role. Better Auth then emails a sign-in link.
-  If the email fails, the grant stays and the page says so.
-  - You can't remove yourself.
+- **Team page** — `/admin/team`, backed by `/api/admins`. Only the owner
+  (`OWNER_EMAIL`, enforced in Rust) can add or remove admins. Adding a new
+  email creates a login with a generated password, shown once. Adding an
+  existing account promotes it and leaves its password alone. No email is
+  sent. Other admins are operators: full access except the team page.
+  - The owner can't remove themselves.
   - You can't remove the last admin.
 - **Change password** — `/admin/account`. Better Auth verifies the current
   password and applies the policy, and then other sessions are revoked.

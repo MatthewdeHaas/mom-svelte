@@ -85,7 +85,7 @@ pub struct SeedOptions {
     pub reset_password: bool,
 }
 
-/// Parse `ADMIN_EMAILS` (or legacy `ADMIN_EMAIL`), comma-separated.
+/// Parse `OWNER_EMAIL`. Comma-separated is still accepted.
 pub fn emails_from_env(raw: Option<&str>) -> Vec<String> {
     raw.unwrap_or_default()
         .split(',')
@@ -96,7 +96,7 @@ pub fn emails_from_env(raw: Option<&str>) -> Vec<String> {
 
 pub async fn run(pool: &PgPool, opts: &SeedOptions) -> Result<()> {
     if opts.emails.is_empty() {
-        tracing::warn!("ADMIN_EMAILS / ADMIN_EMAIL not set; nothing to seed");
+        tracing::warn!("OWNER_EMAIL not set; nothing to seed");
         return Ok(());
     }
     if let Some(pw) = &opts.password {

@@ -59,6 +59,7 @@ pub fn router(state: AppState) -> Router {
         .route("/recipe-imports/commit", post(recipe_imports::commit))
         // Admin management — admin-only; see admins.rs for the guards.
         .route("/admins", get(admins::list).post(admins::grant))
+        .route("/admins/me", get(admins::me))
         .route("/admins/:id", delete(admins::revoke))
         // Orders surface — mirrors `src/lib/server/queries/orders.ts`.
         // Order matters: `/batch/status` must be registered before

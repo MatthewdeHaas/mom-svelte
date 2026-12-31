@@ -37,17 +37,12 @@ async fn main() -> anyhow::Result<()> {
     }
 }
 
-/// `api seed-admin` — create the admin user(s) from `ADMIN_EMAILS` and,
+/// `api seed-admin` — create the admin user(s) from `OWNER_EMAIL` and,
 /// if `ADMIN_INITIAL_PASSWORD` is set, a credential account. Idempotent.
 /// Does not run migrations: run `api migrate` first on a fresh database.
 async fn seed_admin_cmd() -> anyhow::Result<()> {
     let (_, pool) = init().await?;
-    let emails = seed_admin::emails_from_env(
-        std::env::var("ADMIN_EMAILS")
-            .or_else(|_| std::env::var("ADMIN_EMAIL"))
-            .ok()
-            .as_deref(),
-    );
+    let emails = seed_admin::emails_from_env(std::env::var("OWNER_EMAIL").ok().as_deref());
     let password = std::env::var("ADMIN_INITIAL_PASSWORD")
         .ok()
         .map(|s| s.trim().to_string())
@@ -134,7 +129,9 @@ async fn serve() -> anyhow::Result<()> {
     // are embedded at build time from `admin-operations-rust/migrations/`.
     db::migrate(&pool).await.context("run migrations")?;
 
-    let state = AppState::new(pool, cfg.internal_auth_secret.clone());
+    let owner = std::env::var("OWNER_EMAIL").ok();
+    let state =
+        AppState::new(pool, cfg.internal_auth_secret.clone()).with_owner_email(owner.as_deref());
 
     let app = router(state.clone());
 

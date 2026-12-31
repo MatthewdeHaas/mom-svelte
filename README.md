@@ -29,7 +29,7 @@ pnpm install                # once
 pnpm dev                    # in a second terminal; SvelteKit on :5173
 ```
 
-Open <http://localhost:5173/login> and sign in with `ADMIN_EMAILS` and
+Open <http://localhost:5173/login> and sign in with `OWNER_EMAIL` and
 `ADMIN_INITIAL_PASSWORD`.
 
 Values `.env` needs for local development:
@@ -40,7 +40,7 @@ Values `.env` needs for local development:
 | `BETTER_AUTH_URL` | `http://localhost:5173` |
 | `INTERNAL_AUTH_SECRET` | at least 32 bytes; the same value is read by both services |
 | `RUST_API_URL` | `http://localhost:8080` |
-| `ADMIN_EMAILS` | the admin's email address |
+| `OWNER_EMAIL` | the admin's email address |
 | `ADMIN_INITIAL_PASSWORD` | at least 10 characters |
 | `POSTGRES_USER`, `POSTGRES_DB` | used by `pg-dev`; the example file uses `postgres` and `meals_dev` |
 
@@ -70,7 +70,7 @@ Three processes run during development:
    the migrations are embedded in the binary. A fresh database gets every
    table here, so the later steps can rely on them.
 4. **Seed the admin** with `api seed-admin --reset-password`. This creates
-   the user from `ADMIN_EMAILS` and sets their password to
+   the user from `OWNER_EMAIL` and sets their password to
    `ADMIN_INITIAL_PASSWORD`. Locally, the password always follows `.env`.
 5. **Start the Rust API** in the background, on port 8080. Its log is
    `admin-operations-rust/.rust-api.log`.

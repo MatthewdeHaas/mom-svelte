@@ -122,18 +122,20 @@ admin. A Rust dev-data command is an open option.
 Three paths, all in code:
 
 - **Bootstrap** — `api seed-admin` (`crates/api/src/seed_admin.rs`). Creates
-  the users in `ADMIN_EMAILS` and, if `ADMIN_INITIAL_PASSWORD` is set, a
+  the users in `OWNER_EMAIL` and, if `ADMIN_INITIAL_PASSWORD` is set, a
   credential account. Passwords are hashed in Better Auth's scrypt format,
   so Node verifies them. An existing password is left alone unless
   `--reset-password` is passed. It is not run at container start.
 - **Team management** — `/admin/team` (`src/routes/admin/team/`), backed by
-  `/api/admins` (`crates/api/src/admins.rs`). An admin adds an email, which
-  sets `role = admin`. Better Auth then emails a magic link. Admins can be
-  removed, except yourself and the last one.
+  `/api/admins` (`crates/api/src/admins.rs`). Only the owner (the account
+  whose email is `OWNER_EMAIL`) can add or remove admins. Adding creates a
+  login with a generated password, shown once. Other admins are operators:
+  full access except the team page. The owner can't remove themselves or the
+  last admin.
 - **Self-service** — `/admin/account`, a change-password form that calls
   Better Auth's `changePassword` and then revokes other sessions.
 
-The role is the `user.role` column and nothing else. `ADMIN_EMAILS` only
+The role is the `user.role` column and nothing else. `OWNER_EMAIL` only
 changes wording in emails. Access checks use `locals.user.role` in
 SvelteKit and `AuthCtx.role` in Rust.
 
@@ -259,7 +261,7 @@ Only the variables below matter. The full list with defaults is in
 | `INTERNAL_AUTH_SECRET` | both | yes | At least 32 bytes. Must match on both sides. |
 | `RUST_API_URL` | SvelteKit | no | `http://localhost:8080` locally, private hostname in prod. |
 | `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` | SvelteKit | secret | Session signing and public base URL. |
-| `ADMIN_EMAILS`, `ADMIN_INITIAL_PASSWORD` | `seed-admin` | password | Password must be at least 10 characters. |
+| `OWNER_EMAIL`, `ADMIN_INITIAL_PASSWORD` | `seed-admin` | password | Password must be at least 10 characters. |
 | `RESEND_API_KEY`, `EMAIL_FROM` | SvelteKit | key | Needed for magic-link email. |
 | `PORT`, `RUST_LOG`, `DATABASE_MAX_CONNECTIONS` | Rust | no | Defaults: 8080, `info,sqlx::query=warn`, 10. |
 
@@ -281,7 +283,7 @@ Newest first. Commit and PR numbers are where the change landed.
 | Admin seeding moves to Rust with Better Auth's hash format (#26) | Removes the Node seed, which skipped the password policy and needed `$env`. | `seed_admin.rs` must stay byte-compatible with Better Auth. Tests cover this. |
 | Change-password page uses Better Auth's `changePassword` (#28) | The policy (length, current-password check) stays in one place. | Other sessions are revoked after the change. |
 | Node dev-data seeds removed (#27) | They couldn't run, and their data had drifted from the schema. | A fresh dev database contains only the admin. |
-| Admin role is `user.role` only; `ADMIN_EMAILS` affects email wording only | One source of truth for access. | Changing `ADMIN_EMAILS` doesn't grant access. |
+| Admin role is `user.role` only; `OWNER_EMAIL` affects email wording only | One source of truth for access. | Changing `OWNER_EMAIL` doesn't grant access. |
 | Deploy pins to `:<sha>` and checks the manifest first (#20) | Deploy-only commits had no image, and Railway pointed at a missing tag. | Rollback is `image_sha`. |
 | Manual deploy defaults to the latest successful Release (#22) | Docs-only commits don't publish images. | A bare manual deploy redeploys the last published release, not HEAD. |
 | Release skips `docs/**` and `**.md` | Saves CI time and avoids pointless redeploys. | Merging only docs doesn't deploy. |

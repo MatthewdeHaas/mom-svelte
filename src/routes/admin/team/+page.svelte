@@ -6,6 +6,12 @@
 
 	let newEmail = $state('');
 	let confirmId = $state<string | null>(null);
+	let copied = $state(false);
+
+	async function copyPassword(pw: string) {
+		await navigator.clipboard.writeText(pw);
+		copied = true;
+	}
 
 	function fmt(iso: string): string {
 		return new Date(iso).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
@@ -15,30 +21,42 @@
 <div class="page">
 	<header class="page-header">
 		<h1>Team</h1>
-		<p>Admins can manage recipes, orders and exports. New admins sign in with an emailed link.</p>
-	</header>
-
-	<form class="add-form" method="POST" action="?/add" use:enhance>
-		<input
-			type="email"
-			name="email"
-			placeholder="name@example.com"
-			bind:value={newEmail}
-			required
-			aria-label="Email address"
-		/>
-		<button type="submit" disabled={!newEmail.trim()}>Add admin</button>
-	</form>
-
-	{#if form?.action === 'add' && form.success}
-		<p class="notice ok">
-			{form.created ? 'Added' : 'Promoted'} {form.email}.
-			{#if form.emailSent}
-				A sign-in link was sent.
+		<p>
+			Admins can manage recipes, orders and exports.
+			{#if data.isOwner}
+				As the owner you can add and remove admins.
 			{:else}
-				The sign-in email could not be sent ({form.emailError}). They can request a link from the login page once email is configured.
+				Only the owner can add or remove admins.
 			{/if}
 		</p>
+	</header>
+
+	{#if data.isOwner}
+		<form class="add-form" method="POST" action="?/add" use:enhance={() => async ({ update }) => { copied = false; await update(); }}>
+			<input
+				type="email"
+				name="email"
+				placeholder="name@example.com"
+				bind:value={newEmail}
+				required
+				aria-label="Email address"
+			/>
+			<button type="submit" disabled={!newEmail.trim()}>Add admin</button>
+		</form>
+	{/if}
+
+	{#if form?.action === 'add' && form.success}
+		{#if form.created && form.password}
+			<div class="notice ok">
+				<p>Created admin login for {form.email}. Share this password now. It won't be shown again.</p>
+				<p class="pw">
+					<code>{form.password}</code>
+					<button type="button" onclick={() => copyPassword(form.password ?? '')}>{copied ? 'Copied' : 'Copy'}</button>
+				</p>
+			</div>
+		{:else}
+			<p class="notice ok">Promoted {form.email}. Their existing sign-in is unchanged.</p>
+		{/if}
 	{:else if form?.action === 'add' && form.error}
 		<p class="notice err">{form.error}</p>
 	{/if}
@@ -60,7 +78,9 @@
 					<td>{admin.name}</td>
 					<td>{fmt(admin.createdAt)}</td>
 					<td class="actions-col">
-						{#if isMe}
+						{#if !data.isOwner}
+							<!-- operators can't change the team -->
+						{:else if isMe}
 							<button type="button" disabled title="You cannot remove your own admin access">Remove</button>
 						{:else if confirmId === admin.id}
 							<form method="POST" action="?/remove" use:enhance={() => async ({ update }) => { confirmId = null; await update(); }}>
@@ -138,6 +158,10 @@
 	th {
 		font-weight: 600;
 		color: var(--motm-text-muted);
+	}
+	.pw code {
+		font-family: ui-monospace, monospace;
+		user-select: all;
 	}
 	.actions-col {
 		text-align: right;

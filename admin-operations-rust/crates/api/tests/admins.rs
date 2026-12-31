@@ -4,7 +4,7 @@
 
 mod common;
 
-use common::{signed_headers, spawn_server, TestServer};
+use common::{signed_headers, spawn_server, TestServer, TEST_OWNER as OWNER};
 use reqwest::{Client, Method, StatusCode};
 use serde_json::{json, Value};
 use sqlx::PgPool;
@@ -60,19 +60,19 @@ async fn list_is_forbidden_for_clients(pool: PgPool) {
 
 #[sqlx::test(migrations = "../../migrations")]
 async fn list_returns_only_admins(pool: PgPool) {
-    let me = insert_user(&pool, "admin@test.local", "admin").await;
+    let me = insert_user(&pool, OWNER, "admin").await;
     insert_user(&pool, "not-admin@test.local", "user").await;
     let server = spawn_server(pool).await;
     let res = call(&server, &me, "admin", Method::GET, "/api/admins", None).await;
     assert_eq!(res.status(), StatusCode::OK);
     let rows: Vec<Value> = res.json().await.unwrap();
     let emails: Vec<&str> = rows.iter().map(|r| r["email"].as_str().unwrap()).collect();
-    assert_eq!(emails, vec!["admin@test.local"]);
+    assert_eq!(emails, vec![OWNER]);
 }
 
 #[sqlx::test(migrations = "../../migrations")]
 async fn grant_creates_a_new_admin_row(pool: PgPool) {
-    let me = insert_user(&pool, "admin@test.local", "admin").await;
+    let me = insert_user(&pool, OWNER, "admin").await;
     let server = spawn_server(pool.clone()).await;
     let res = call(
         &server,
@@ -93,7 +93,7 @@ async fn grant_creates_a_new_admin_row(pool: PgPool) {
 
 #[sqlx::test(migrations = "../../migrations")]
 async fn grant_promotes_an_existing_user_in_place(pool: PgPool) {
-    let me = insert_user(&pool, "admin@test.local", "admin").await;
+    let me = insert_user(&pool, OWNER, "admin").await;
     let existing = insert_user(&pool, "promote@test.local", "user").await;
     let server = spawn_server(pool.clone()).await;
     let res = call(
@@ -114,7 +114,7 @@ async fn grant_promotes_an_existing_user_in_place(pool: PgPool) {
 
 #[sqlx::test(migrations = "../../migrations")]
 async fn grant_rejects_a_malformed_email(pool: PgPool) {
-    let me = insert_user(&pool, "admin@test.local", "admin").await;
+    let me = insert_user(&pool, OWNER, "admin").await;
     let server = spawn_server(pool).await;
     for bad in ["", "no-at-sign", "@nolocal.com", "a@nodot", "a@.x.com"] {
         let res = call(
@@ -132,7 +132,7 @@ async fn grant_rejects_a_malformed_email(pool: PgPool) {
 
 #[sqlx::test(migrations = "../../migrations")]
 async fn revoke_refuses_self(pool: PgPool) {
-    let me = insert_user(&pool, "admin@test.local", "admin").await;
+    let me = insert_user(&pool, OWNER, "admin").await;
     insert_user(&pool, "other@test.local", "admin").await;
     let server = spawn_server(pool.clone()).await;
     let res = call(
@@ -150,7 +150,7 @@ async fn revoke_refuses_self(pool: PgPool) {
 
 #[sqlx::test(migrations = "../../migrations")]
 async fn revoke_demotes_another_admin(pool: PgPool) {
-    let me = insert_user(&pool, "admin@test.local", "admin").await;
+    let me = insert_user(&pool, OWNER, "admin").await;
     let other = insert_user(&pool, "other@test.local", "admin").await;
     let server = spawn_server(pool.clone()).await;
     let res = call(
@@ -170,7 +170,7 @@ async fn revoke_demotes_another_admin(pool: PgPool) {
 async fn revoke_refuses_when_only_one_admin_would_remain(pool: PgPool) {
     // Only `me` is an admin, so any other id is "not an admin" (404) and
     // the last-admin guard must fire first (409).
-    let me = insert_user(&pool, "admin@test.local", "admin").await;
+    let me = insert_user(&pool, OWNER, "admin").await;
     let ghost = insert_user(&pool, "ghost@test.local", "user").await;
     let server = spawn_server(pool).await;
     let res = call(
@@ -183,4 +183,66 @@ async fn revoke_refuses_when_only_one_admin_would_remain(pool: PgPool) {
     )
     .await;
     assert_eq!(res.status(), StatusCode::CONFLICT);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn operator_admin_cannot_grant_or_revoke(pool: PgPool) {
+    let operator = insert_user(&pool, "operator@test.local", "admin").await;
+    let other = insert_user(&pool, "other@test.local", "admin").await;
+    let server = spawn_server(pool.clone()).await;
+
+    let grant = call(
+        &server,
+        &operator,
+        "admin",
+        Method::POST,
+        "/api/admins",
+        Some(json!({ "email": "new@test.local" })),
+    )
+    .await;
+    assert_eq!(grant.status(), StatusCode::FORBIDDEN);
+
+    let revoke = call(
+        &server,
+        &operator,
+        "admin",
+        Method::DELETE,
+        &format!("/api/admins/{other}"),
+        None,
+    )
+    .await;
+    assert_eq!(revoke.status(), StatusCode::FORBIDDEN);
+    assert_eq!(role_of(&pool, &other).await, "admin");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn me_reports_owner_status(pool: PgPool) {
+    let owner = insert_user(&pool, OWNER, "admin").await;
+    let operator = insert_user(&pool, "operator@test.local", "admin").await;
+    let server = spawn_server(pool).await;
+
+    let res = call(
+        &server,
+        &owner,
+        "admin",
+        Method::GET,
+        "/api/admins/me",
+        None,
+    )
+    .await;
+    assert_eq!(res.status(), StatusCode::OK);
+    let body: Value = res.json().await.unwrap();
+    assert_eq!(body["is_owner"], true);
+
+    let res = call(
+        &server,
+        &operator,
+        "admin",
+        Method::GET,
+        "/api/admins/me",
+        None,
+    )
+    .await;
+    let body: Value = res.json().await.unwrap();
+    assert_eq!(body["is_owner"], false);
 }

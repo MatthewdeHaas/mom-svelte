@@ -201,6 +201,14 @@ pub async fn grant_admin(pool: &PgPool, email: &str) -> Result<(AdminRow, bool),
 }
 
 /// Number of admin users. Used to refuse removing the last one.
+/// Lowercased email for a user id, or `None` if the user doesn't exist.
+pub async fn email_for_id(pool: &PgPool, user_id: &str) -> Result<Option<String>, sqlx::Error> {
+    sqlx::query_scalar(r#"SELECT lower(email) FROM "user" WHERE id = $1"#)
+        .bind(user_id)
+        .fetch_optional(pool)
+        .await
+}
+
 pub async fn count_admins(pool: &PgPool) -> Result<i64, sqlx::Error> {
     sqlx::query_scalar(r#"SELECT count(*) FROM "user" WHERE role = 'admin'"#)
         .fetch_one(pool)
