@@ -2,41 +2,36 @@ name: Release
 
 # GHCR publish for both services on main-push.
 #
-# Previously part of `ci.yaml`, split out so that merging a PR to
-# main no longer re-runs the full test suite on identical code.
-# Branch protection enforces that only PR-tested commits can reach
-# main (`main-protection` ruleset — required status checks are the
-# PR-side jobs in ci.yaml), so re-verifying here would be waste.
+# Rust API: nothing is compiled here. The PR's CI run built and tested the
+# binary and uploaded it as `rust-api-<tree-sha>`. A squash merge makes a new
+# commit SHA but keeps the same tree SHA, so this workflow looks up the
+# artifact by tree, downloads it, and wraps it in an image. If no artifact
+# exists for the tree, the job fails and nothing is published.
 #
-# What this workflow does on every main-push:
-#   1. Rust API:  `nix build .#api-image`  (static-musl binary + layered OCI image)
-#   2. SvelteKit: `nix build .#web-image`  (offline pnpm build + layered OCI image)
-#   3. Load each tarball into Docker and push `:latest` + `:<sha>` to GHCR.
-#   4. Prune untagged GHCR versions.
+# SvelteKit: still built by Nix (`.#web-image`).
 #
-# Both images are built entirely by Nix; this workflow never runs cargo,
-# pnpm, or `docker build`. Images are Nix-built; rollback is by image_sha.
-#
-# The downstream `deploy.yaml` watches this workflow (not CI) and
-# fires its Railway deploy on successful completion.
-#
-# No `needs:` cross-workflow — `release.yaml` and `ci.yaml` share
-# only the main branch and the git tree. If a commit lands on main
-# without being PR-tested, that's a branch-protection bug, not
-# something this workflow should re-check.
+# The downstream `deploy.yaml` watches this workflow (not CI) and fires its
+# Railway deploy on successful completion.
 
 on:
   push:
     branches: [main]
-    # Docs-only changes don't need new images (and don't trigger Deploy).
+    # MUST mirror SKIP_UNIVERSAL in ci.yaml. A path that CI skipped has no
+    # artifact, so Release must skip it too.
     paths-ignore:
       - 'docs/**'
       - '**.md'
+      - 'LICENSE'
+      - '.gitignore'
+      - '.editorconfig'
+      - '.github/CODEOWNERS'
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/PULL_REQUEST_TEMPLATE.md'
   workflow_dispatch:
 
 jobs:
   # ---------------------------------------------------------------
-  # GHCR publish jobs. Two tags per service:
+  # Two tags per service:
   #   - :latest   — moved on every main push
   #   - :<sha>    — immutable, for rollback via workflow_dispatch
   #                 of deploy.yaml pointed at an older SHA
@@ -50,43 +45,60 @@ jobs:
   # ---------------------------------------------------------------
 
   build-rust-image:
-    name: Build & push Rust API image
+    name: Package & push Rust API image
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
+      actions: read   # find and download the PR CI artifact
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
-      - name: Install Nix
-        uses: DeterminateSystems/nix-installer-action@main
+      - name: Find the CI artifact for this tree
+        id: find
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tree=$(git rev-parse HEAD^{tree})
+          run_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=rust-api-$tree&per_page=100" \
+            --jq '[.artifacts[] | select(.expired | not)] | .[0].workflow_run.id // empty')
+          if [ -z "$run_id" ]; then
+            echo "::error::No unexpired rust-api-$tree artifact. The PR CI run for this tree must have passed. Refusing to publish an untested binary."
+            exit 1
+          fi
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+          echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
+          echo "Using CI run $run_id for tree $tree"
 
-      - name: Magic Nix Cache
-        uses: DeterminateSystems/magic-nix-cache-action@main
+      - name: Download tested binary
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: rust-api-${{ steps.find.outputs.tree }}
+          run-id: ${{ steps.find.outputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: image-context
 
-      # `.#api-image` wraps `.#api-static` (static-musl, no ELF interpreter)
-      # in a layered image with cacert. This step compiles the Rust workspace
-      # (the PR build-api artifact is not reachable from this run).
-      - name: Build layered OCI image via Nix
-        run: nix build .#api-image --print-build-logs
+      - name: Build image (wraps the tested binary, no compile)
+        run: |
+          chmod +x image-context/api
+          sha256sum image-context/api
+          docker build -f .github/docker/api.Dockerfile -t mom-rust-api:release image-context
 
       - name: Log in to GHCR
-        uses: docker/login-action@v3
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # `result` is a tarball produced by buildLayeredImage. `docker load`
-      # tags it as mom-rust-api:nix; we retag and push the two GHCR tags.
-      - name: Load, tag, and push
+      - name: Tag and push
         run: |
-          docker load < result
           IMG=ghcr.io/matthewdehaas/mom-rust-api
-          docker tag mom-rust-api:nix "$IMG:latest"
-          docker tag mom-rust-api:nix "$IMG:${GITHUB_SHA}"
+          docker tag mom-rust-api:release "$IMG:latest"
+          docker tag mom-rust-api:release "$IMG:${GITHUB_SHA}"
           docker push "$IMG:latest"
           docker push "$IMG:${GITHUB_SHA}"
 
@@ -104,7 +116,7 @@ jobs:
       # get collected. GHCR storage grows linearly with pushes — fine
       # for this 2-service repo for the foreseeable future.
       - name: Prune old GHCR versions
-        uses: actions/delete-package-versions@v5
+        uses: actions/delete-package-versions@e5bc658cc4c965c472efe991f8beea3981499c55 # v5.0.0
         with:
           package-name: mom-rust-api
           package-type: container
@@ -120,13 +132,13 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
       - name: Install Nix
-        uses: DeterminateSystems/nix-installer-action@main
+        uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
 
       - name: Magic Nix Cache
-        uses: DeterminateSystems/magic-nix-cache-action@main
+        uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7 # v15
 
       # `.#web-image` = offline pnpm install (fixed-output, hash-pinned) +
       # vite build + layered image with Node 26 and cacert. No `pnpm` or
@@ -135,7 +147,7 @@ jobs:
         run: nix build .#web-image --print-build-logs
 
       - name: Log in to GHCR
-        uses: docker/login-action@v3
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -152,7 +164,7 @@ jobs:
 
       # Tagged-safe prune — see build-rust-image's prune step for why.
       - name: Prune old GHCR versions
-        uses: actions/delete-package-versions@v5
+        uses: actions/delete-package-versions@e5bc658cc4c965c472efe991f8beea3981499c55 # v5.0.0
         with:
           package-name: mom-svelte
           package-type: container
