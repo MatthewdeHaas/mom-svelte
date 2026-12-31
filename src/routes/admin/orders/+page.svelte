@@ -776,6 +776,12 @@
         <span class="toggle-dot"></span>
         {filters.include_inactive ? 'Hide deactivated' : 'Show deactivated'}
       </button>
+      <a href="/admin/orders/new" class="import-btn">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <path d="M12 5v14M5 12h14"/>
+        </svg>
+        New order
+      </a>
       <a href="/admin/orders/import" class="import-btn">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
           <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
