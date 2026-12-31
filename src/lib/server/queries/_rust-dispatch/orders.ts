@@ -29,11 +29,22 @@ export interface OrderFilters {
 	recipe_id?: string;
 	status?: OrderStatus;
 	order_source?: OrderSource;
+	/** Comma-separated, e.g. `pending,confirmed`. Blank/absent = no filter. */
+	statuses?: string;
+	order_sources?: string;
+	/** Comma-separated company ids. */
+	company_ids?: string;
 	serving_date_from?: string | Date;
 	serving_date_to?: string | Date;
 	shipment_date?: string | Date;
+	shipment_date_from?: string | Date;
+	shipment_date_to?: string | Date;
 	frozen?: boolean;
 	chilled?: boolean;
+	/** Free-text match over company, recipe, client and meal category. */
+	q?: string;
+	/** Deactivated orders are hidden unless this is true. */
+	include_inactive?: boolean;
 }
 
 function hydrateOrder<T extends { serving_date: unknown; shipment_date: unknown; created_at: unknown }>(
@@ -183,6 +194,22 @@ export async function cancelOrder(
 		method: 'POST',
 	});
 	return row ? hydrateOrder(row) : null;
+}
+
+/**
+ * POST /api/orders/batch/active — soft delete (`active: false`) or restore
+ * (`active: true`). Returns the ids whose flag actually changed.
+ */
+export async function setOrdersActiveBatch(
+	ids: string[],
+	active: boolean,
+	caller: InternalCaller,
+): Promise<string[]> {
+	if (ids.length === 0) return [];
+	return internalJson<string[]>('/api/orders/batch/active', caller, {
+		method: 'POST',
+		body: JSON.stringify({ ids, active }),
+	});
 }
 
 /**

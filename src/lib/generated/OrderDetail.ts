@@ -7,4 +7,4 @@ import type { RecipeEmbed } from "./RecipeEmbed";
  * optional nested `recipe`. The TS detail response has the same
  * shape; both consumers can decode this JSON unchanged.
  */
-export type OrderDetail = { id: string, company_id: string, recipe_id: string | null, created_by: string | null, order_source: string, status: string, meal_category: string | null, amount: number, portion_size: number | null, day: number | null, serving_date: string, shipment_date: string, frozen: boolean, chilled: boolean, recurring: boolean, client: string | null, created_at: string, created_by_email: string | null, company: CompanyEmbed, recipe: RecipeEmbed | null, };
+export type OrderDetail = { id: string, company_id: string, recipe_id: string | null, created_by: string | null, order_source: string, status: string, meal_category: string | null, amount: number, portion_size: number | null, day: number | null, serving_date: string, shipment_date: string, frozen: boolean, chilled: boolean, recurring: boolean, client: string | null, created_at: string, created_by_email: string | null, active: boolean, company: CompanyEmbed, recipe: RecipeEmbed | null, };

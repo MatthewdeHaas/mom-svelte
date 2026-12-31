@@ -5,4 +5,17 @@
  * `counts_by_status`. Every field is optional — presence means
  * "constrain by this".
  */
-export type OrderFilters = { company_id?: string | null, recipe_id?: string | null, status?: string | null, order_source?: string | null, serving_date_from?: string | null, serving_date_to?: string | null, shipment_date?: string | null, frozen?: boolean | null, chilled?: boolean | null, };
+export type OrderFilters = { company_id?: string | null, recipe_id?: string | null, status?: string | null, order_source?: string | null, serving_date_from?: string | null, serving_date_to?: string | null, shipment_date?: string | null, shipment_date_from?: string | null, shipment_date_to?: string | null, frozen?: boolean | null, chilled?: boolean | null, 
+/**
+ * Multi-select filters arrive as comma-separated query values,
+ * e.g. `statuses=pending,confirmed`. Empty / absent = no filter.
+ */
+statuses?: Array<string> | null, order_sources?: Array<string> | null, company_ids?: Array<string> | null, 
+/**
+ * Free-text match over company name, recipe name, client and meal category.
+ */
+q?: string | null, 
+/**
+ * Deactivated orders are hidden unless this is `Some(true)`.
+ */
+include_inactive?: boolean | null, };

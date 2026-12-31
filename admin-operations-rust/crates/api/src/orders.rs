@@ -77,6 +77,8 @@ fn scope_filters(mut filters: OrderFilters, auth: &AuthCtx) -> Result<OrderFilte
             .company_id
             .ok_or(ApiError::Domain(DomainError::Forbidden))?;
         filters.company_id = Some(cid);
+        // Deactivated orders are admin-only; never let a client ask for them.
+        filters.include_inactive = None;
     }
     Ok(filters)
 }
@@ -139,6 +141,14 @@ pub struct CountsQuery {
 pub struct SetStatusBatchBody {
     pub ids: Vec<Uuid>,
     pub status: String,
+}
+
+/// `POST /api/orders/batch/active` — soft delete (`active: false`) or
+/// restore (`active: true`) a set of orders.
+#[derive(Debug, Deserialize)]
+pub struct SetActiveBatchBody {
+    pub ids: Vec<Uuid>,
+    pub active: bool,
 }
 
 /// Response wrapper for `GET /api/orders/counts`. Flat shape, matches
@@ -378,6 +388,20 @@ pub async fn set_status(
         .await?
         .ok_or(ApiError::Domain(DomainError::NotFound))?;
     Ok(Json(row))
+}
+
+/// `POST /api/orders/batch/active` — admin-only soft delete / restore.
+/// Returns the ids whose flag actually changed.
+pub async fn set_active_batch(
+    State(state): State<AppState>,
+    Extension(auth): Extension<AuthCtx>,
+    Json(body): Json<SetActiveBatchBody>,
+) -> Result<Json<Vec<Uuid>>, ApiError> {
+    if auth.role == Role::Client {
+        return Err(ApiError::Domain(DomainError::Forbidden));
+    }
+    let ids = orders::set_active_batch(&state.pool, &body.ids, body.active).await?;
+    Ok(Json(ids))
 }
 
 /// `POST /api/orders/batch/status` — bulk unconditional status set.

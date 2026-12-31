@@ -1,22 +1,30 @@
 <script lang="ts">
   import type { PageData, ActionData } from './$types';
+  import type { OrderSource, OrderStatus } from '$lib/types';
   import { goto } from '$app/navigation';
   import { page } from '$app/stores';
   import { enhance } from '$app/forms';
-  import { weekBoundsEST, todayEST } from '$lib/utils/dates';
+  import { formatWeekDisplay } from '$lib/utils/dates';
+  import {
+    emptyOrderFilters,
+    hasOrderFilters,
+    orderFiltersToSearchParams,
+    type OrderListFilters,
+  } from '$lib/utils/order-filters';
   import Pagination from '$lib/components/Pagination.svelte';
   import WeekFilter from '$lib/components/week-filter.svelte';
+  import * as AlertDialog from '$lib/components/ui/alert-dialog/index.js';
 
   const { data, form }: { data: PageData; form: ActionData } = $props();
 
-  const STATUS_OPTIONS = [
+  const STATUS_OPTIONS: { value: OrderStatus; label: string }[] = [
     { value: 'pending',   label: 'Pending' },
     { value: 'confirmed', label: 'Confirmed' },
     { value: 'fulfilled', label: 'Fulfilled' },
     { value: 'cancelled', label: 'Cancelled' },
   ];
 
-  const SOURCE_OPTIONS = [
+  const SOURCE_OPTIONS: { value: OrderSource; label: string }[] = [
     { value: 'admin_manual',   label: 'Admin manual' },
     { value: 'excel_import',   label: 'Excel import' },
     { value: 'client_portal',  label: 'Client portal' },
@@ -29,30 +37,21 @@
     cancelled: { label: 'Cancelled', color: '#6B4A4A', bg: '#F3E8E8' },
   };
 
-  // Local filter state — mirrors URL params
-  let filters = $state<Record<string, any>>({});
+  // Local filter state — mirrors the URL (the URL is the source of truth).
+  let filters = $state<OrderListFilters>(emptyOrderFilters());
 
-  $effect(() => { filters = { ...data.filters }; });
+  $effect(() => { filters = structuredClone(data.filters); });
 
   // Bulk selection state
   let selected = $state(new Set<string>());
   let bulkTarget = $state<string>('');
-
-  const pendingOrders = $derived(data.orders.filter(o => o.status === 'pending'));
-
-  const thisWeek = $derived(weekBoundsEST(todayEST()));
-  const thisWeekPendingIds = $derived(
-    pendingOrders
-      .filter(o => {
-        const d = new Date(o.serving_date).toISOString().slice(0, 10);
-        return d >= thisWeek.from && d <= thisWeek.to;
-      })
-      .map(o => o.id)
-  );
+  let deleteOpen = $state(false);
 
   const allSelected = $derived(
     data.orders.length > 0 && data.orders.every(o => selected.has(o.id))
   );
+
+  const weekLabel = $derived(formatWeekDisplay(data.week.from, data.week.to));
 
   function toggleAll() {
     if (allSelected) {
@@ -69,50 +68,53 @@
     selected = next;
   }
 
+  function toggleValue<T extends string>(list: T[], v: T): T[] {
+    return list.includes(v) ? list.filter(x => x !== v) : [...list, v];
+  }
+
+  function summary(n: number, allLabel: string): string {
+    return n > 0 ? `${n} selected` : allLabel;
+  }
+
   let debounceTimer: ReturnType<typeof setTimeout>;
 
   function applyFilters() {
-    const params = new URLSearchParams();
-    for (const [key, val] of Object.entries(filters)) {
-      if (val !== '' && val !== null && val !== undefined) {
-        params.set(key, String(val));
-      }
-    }
-    // Keep per_page if set, reset page to 1 on filter change
+    const params = orderFiltersToSearchParams(filters);
+    // Keep per_page if set; the page resets because it isn't carried over.
     const currentPerPage = $page.url.searchParams.get('per_page');
     if (currentPerPage) params.set('per_page', currentPerPage);
-    goto(`?${params.toString()}`, { replaceState: true });
+    selected = new Set();
+    goto(`?${params.toString()}`, { replaceState: true, keepFocus: true, noScroll: true });
+  }
+
+  function onSearchInput(e: Event) {
+    filters.q = (e.target as HTMLInputElement).value;
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(applyFilters, 300);
   }
 
   // Week picker: sets the from/to pair for one date field to a Mon–Sun week.
   function setWeek(field: 'serving' | 'shipment', from: string, to: string) {
-    filters[`${field}_from`] = from;
-    filters[`${field}_to`] = to;
+    if (field === 'serving') {
+      filters.serving_from = from;
+      filters.serving_to = to;
+    } else {
+      filters.shipment_from = from;
+      filters.shipment_to = to;
+    }
     applyFilters();
   }
 
   function clearWeek(field: 'serving' | 'shipment') {
-    filters[`${field}_from`] = '';
-    filters[`${field}_to`] = '';
-    applyFilters();
-  }
-
-  function debouncedApply() {
-    clearTimeout(debounceTimer);
-    debounceTimer = setTimeout(applyFilters, 350);
+    setWeek(field, '', '');
   }
 
   function clearFilters() {
-    filters = {
-      status: '', company_id: '', serving_from: '', serving_to: '',
-      shipment_from: '', shipment_to: '', order_source: '', frozen: '', chilled: '',
-    };
-    goto('?', { replaceState: true });
+    filters = emptyOrderFilters();
+    applyFilters();
   }
 
-  const hasActiveFilters = $derived(
-    Object.values(filters).some(v => v !== '' && v !== null && v !== undefined)
-  );
+  const hasActiveFilters = $derived(hasOrderFilters(filters));
 
   function formatDate(val: string | Date): string {
     return new Date(val).toLocaleDateString('en-GB', {
@@ -131,10 +133,10 @@
     flex-wrap: wrap;
   }
 
-  /* Layout */
+  /* Layout: the sidebar scales with the viewport so date pickers never squash. */
   .layout {
     display: grid;
-    grid-template-columns: 220px 1fr;
+    grid-template-columns: clamp(250px, 22vw, 330px) minmax(0, 1fr);
     gap: 20px;
     align-items: start;
   }
@@ -193,9 +195,9 @@
     display: block;
   }
 
-  select, input[type="date"] {
+  input[type="date"] {
     width: 100%;
-    padding: 7px 9px;
+    padding: 6px 8px;
     border: 1px solid var(--motm-border);
     border-radius: 7px;
     font-size: 12.5px;
@@ -206,10 +208,70 @@
     transition: border-color 120ms;
     box-sizing: border-box;
   }
-  select:focus, input[type="date"]:focus { border-color: var(--motm-pink); }
+  input[type="date"]:focus { border-color: var(--motm-pink); }
 
-  .date-range { display: flex; flex-direction: column; gap: 6px; }
-  .date-range-label { font-size: 11px; color: var(--motm-text-muted); margin-bottom: 2px; }
+  .date-range { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+  .date-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .date-range-label {
+    width: 36px;
+    flex-shrink: 0;
+    font-size: 11.5px;
+    color: var(--motm-text-muted);
+    margin: 0;
+  }
+  .date-row input[type="date"] { flex: 1; min-width: 0; }
+
+  /* Multi-select dropdowns (collapsed by default) */
+  .multi {
+    border: 1px solid var(--motm-border);
+    border-radius: 7px;
+    background: #fff;
+  }
+  .multi > summary {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 9px;
+    font-size: 12.5px;
+    color: var(--motm-text);
+    cursor: pointer;
+    user-select: none;
+  }
+  .multi > summary::-webkit-details-marker { display: none; }
+  .multi[open] > summary { border-bottom: 1px solid var(--motm-border); }
+  .multi-count { color: var(--motm-text-muted); font-size: 12px; }
+  .multi-count.active { color: var(--motm-pink-dark); font-weight: 600; }
+  .chev {
+    flex-shrink: 0;
+    color: var(--motm-text-muted);
+    transition: transform 120ms;
+  }
+  .multi[open] .chev { transform: rotate(180deg); }
+  .multi-list { padding: 6px; max-height: 240px; overflow-y: auto; }
+  .check-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 6px;
+    border-radius: 6px;
+    font-size: 12.5px;
+    color: var(--motm-text);
+    cursor: pointer;
+  }
+  .check-row:hover { background: #FAF8F6; }
+  .check-row input {
+    width: 14px;
+    height: 14px;
+    margin: 0;
+    cursor: pointer;
+    accent-color: var(--motm-pink);
+  }
 
   /* Toggle pills for frozen/chilled */
   .toggle-group { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -232,7 +294,7 @@
     color: var(--motm-pink-dark);
   }
 
-  /* Main content */
+  /* Toolbar + search */
   .toolbar {
     display: flex;
     align-items: center;
@@ -240,10 +302,71 @@
     margin-bottom: 16px;
     flex-wrap: wrap;
   }
+  .search-wrap {
+    position: relative;
+    flex: 1;
+    min-width: 200px;
+    max-width: 360px;
+  }
+  .search-icon {
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 14px;
+    height: 14px;
+    color: var(--motm-text-muted);
+    pointer-events: none;
+  }
+  .search-input {
+    width: 100%;
+    padding: 7px 12px 7px 32px;
+    border: 1px solid var(--motm-border);
+    border-radius: 8px;
+    font-size: 13.5px;
+    font-family: inherit;
+    background: #fff;
+    color: var(--motm-text);
+    outline: none;
+    transition: border-color 120ms;
+    box-sizing: border-box;
+  }
+  .search-input:focus { border-color: var(--motm-pink); }
+  .search-input::placeholder { color: var(--motm-text-muted); }
+  .toggle-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px;
+    border: 1px solid var(--motm-border);
+    border-radius: 8px;
+    font-size: 13px;
+    font-family: inherit;
+    background: #fff;
+    color: var(--motm-text-muted);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: border-color 120ms, color 120ms, background 120ms;
+  }
+  .toggle-btn:hover { border-color: var(--motm-pink); color: var(--motm-text); }
+  .toggle-btn.active {
+    background: var(--motm-pink-light);
+    border-color: #EAC4D0;
+    color: var(--motm-pink-dark);
+  }
+  .toggle-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0.5;
+  }
+  .toggle-btn.active .toggle-dot { opacity: 1; }
   .result-count {
     font-size: 12.5px;
     color: var(--motm-text-muted);
     flex: 1;
+    white-space: nowrap;
   }
   .import-btn {
     display: flex;
@@ -269,7 +392,7 @@
     background: #fff;
     border: 1px solid var(--motm-border);
     border-radius: 10px;
-    overflow: hidden;
+    overflow-x: auto;
   }
   table { width: 100%; border-collapse: collapse; font-size: 13px; }
   thead tr { border-bottom: 1px solid var(--motm-border); }
@@ -292,6 +415,8 @@
   }
   tbody tr:last-child td { border-bottom: none; }
   tbody tr:hover td { background: #FAF8F6; }
+  tbody tr.row-inactive td { color: var(--motm-text-muted); background: #F4F2EF; }
+  tbody tr.row-inactive:hover td { background: #EDEAE6; }
   .td-muted { color: var(--motm-text-muted); font-size: 12.5px; }
 
   .status-badge {
@@ -300,6 +425,17 @@
     border-radius: 5px;
     font-size: 11.5px;
     font-weight: 600;
+    white-space: nowrap;
+  }
+  .inactive-tag {
+    display: inline-flex;
+    margin-left: 6px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 500;
+    background: #E5E5E3;
+    color: #555;
     white-space: nowrap;
   }
   .source-badge {
@@ -364,6 +500,17 @@
     color: #fff;
   }
   .bulk-btn-apply:hover:not(:disabled) { background: var(--motm-pink-dark); }
+  .bulk-btn-icon {
+    padding: 6px 8px;
+    background: #FEE2E2;
+    color: #991B1B;
+  }
+  .bulk-btn-icon:hover:not(:disabled) { background: #FECACA; }
+  .bulk-btn-restore {
+    background: #DBEAFE;
+    color: #1D6A8F;
+  }
+  .bulk-btn-restore:hover:not(:disabled) { background: #BFDBFE; }
   .bulk-btn-week {
     background: #D1FAE5;
     color: #1F6648;
@@ -386,6 +533,22 @@
     cursor: pointer;
   }
   .bulk-select:focus { border-color: var(--motm-pink); outline: none; }
+
+  /* Confirm dialog */
+  .modal-danger-btn {
+    display: inline-flex;
+    align-items: center;
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    font-family: inherit;
+    background: #DC2626;
+    color: #fff;
+    border: none;
+    cursor: pointer;
+  }
+  .modal-danger-btn:hover { background: #B91C1C; }
 
   /* Checkbox column */
   .cb-cell {
@@ -429,61 +592,58 @@
       </button>
     </div>
 
-    <!-- Status -->
+    <!-- Status (+ deactivated visibility) -->
     <div class="filter-group">
       <span class="filter-label">Status</span>
-      <select
-        bind:value={filters.status}
-        onchange={applyFilters}
-      >
-        <option value="">All statuses</option>
-        {#each STATUS_OPTIONS as opt}
-          <option value={opt.value}>{opt.label}</option>
-        {/each}
-      </select>
+      <details class="multi">
+        <summary>
+          <span class="multi-count" class:active={filters.statuses.length > 0}>
+            {summary(filters.statuses.length, 'All')}
+          </span>
+          <svg class="chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <polyline points="6 9 12 15 18 9"/>
+          </svg>
+        </summary>
+        <div class="multi-list">
+          {#each STATUS_OPTIONS as opt}
+            <label class="check-row">
+              <input
+                type="checkbox"
+                checked={filters.statuses.includes(opt.value)}
+                onchange={() => { filters.statuses = toggleValue(filters.statuses, opt.value); applyFilters(); }}
+              />
+              {opt.label}
+            </label>
+          {/each}
+        </div>
+      </details>
     </div>
 
     <!-- Company -->
     <div class="filter-group">
       <span class="filter-label">Company</span>
-      <select
-        bind:value={filters.company_id}
-        onchange={applyFilters}
-      >
-        <option value="">All companies</option>
-        {#each data.companies as company}
-          <option value={company.id}>{company.name}</option>
-        {/each}
-      </select>
-    </div>
-
-    <!-- Serving date range -->
-    <div class="filter-group">
-      <span class="filter-label">Serving date</span>
-      <WeekFilter
-        from={filters.serving_from}
-        to={filters.serving_to}
-        onPick={(f, t) => setWeek('serving', f, t)}
-        onClear={() => clearWeek('serving')}
-      />
-      <div class="date-range">
-        <div>
-          <p class="date-range-label">From</p>
-          <input
-            type="date"
-            bind:value={filters.serving_from}
-            onchange={applyFilters}
-          />
+      <details class="multi">
+        <summary>
+          <span class="multi-count" class:active={filters.company_ids.length > 0}>
+            {summary(filters.company_ids.length, 'All companies')}
+          </span>
+          <svg class="chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <polyline points="6 9 12 15 18 9"/>
+          </svg>
+        </summary>
+        <div class="multi-list">
+          {#each data.companies as company}
+            <label class="check-row">
+              <input
+                type="checkbox"
+                checked={filters.company_ids.includes(company.id)}
+                onchange={() => { filters.company_ids = toggleValue(filters.company_ids, company.id); applyFilters(); }}
+              />
+              {company.name}
+            </label>
+          {/each}
         </div>
-        <div>
-          <p class="date-range-label">To</p>
-          <input
-            type="date"
-            bind:value={filters.serving_to}
-            onchange={applyFilters}
-          />
-        </div>
-      </div>
+      </details>
     </div>
 
     <!-- Shipment date range -->
@@ -496,21 +656,34 @@
         onClear={() => clearWeek('shipment')}
       />
       <div class="date-range">
-        <div>
+        <div class="date-row">
           <p class="date-range-label">From</p>
-          <input
-            type="date"
-            bind:value={filters.shipment_from}
-            onchange={applyFilters}
-          />
+          <input type="date" bind:value={filters.shipment_from} onchange={applyFilters} />
         </div>
-        <div>
+        <div class="date-row">
           <p class="date-range-label">To</p>
-          <input
-            type="date"
-            bind:value={filters.shipment_to}
-            onchange={applyFilters}
-          />
+          <input type="date" bind:value={filters.shipment_to} onchange={applyFilters} />
+        </div>
+      </div>
+    </div>
+
+    <!-- Serving date range -->
+    <div class="filter-group">
+      <span class="filter-label">Serving date</span>
+      <WeekFilter
+        from={filters.serving_from}
+        to={filters.serving_to}
+        onPick={(f, t) => setWeek('serving', f, t)}
+        onClear={() => clearWeek('serving')}
+      />
+      <div class="date-range">
+        <div class="date-row">
+          <p class="date-range-label">From</p>
+          <input type="date" bind:value={filters.serving_from} onchange={applyFilters} />
+        </div>
+        <div class="date-row">
+          <p class="date-range-label">To</p>
+          <input type="date" bind:value={filters.serving_to} onchange={applyFilters} />
         </div>
       </div>
     </div>
@@ -518,15 +691,28 @@
     <!-- Order source -->
     <div class="filter-group">
       <span class="filter-label">Source</span>
-      <select
-        bind:value={filters.order_source}
-        onchange={applyFilters}
-      >
-        <option value="">All sources</option>
-        {#each SOURCE_OPTIONS as opt}
-          <option value={opt.value}>{opt.label}</option>
-        {/each}
-      </select>
+      <details class="multi">
+        <summary>
+          <span class="multi-count" class:active={filters.order_sources.length > 0}>
+            {summary(filters.order_sources.length, 'All sources')}
+          </span>
+          <svg class="chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <polyline points="6 9 12 15 18 9"/>
+          </svg>
+        </summary>
+        <div class="multi-list">
+          {#each SOURCE_OPTIONS as opt}
+            <label class="check-row">
+              <input
+                type="checkbox"
+                checked={filters.order_sources.includes(opt.value)}
+                onchange={() => { filters.order_sources = toggleValue(filters.order_sources, opt.value); applyFilters(); }}
+              />
+              {opt.label}
+            </label>
+          {/each}
+        </div>
+      </details>
     </div>
 
     <!-- Frozen / Chilled -->
@@ -562,12 +748,34 @@
   </aside>
 
   <!-- Main table -->
-  <div>
+  <div style="min-width: 0;">
     <div class="toolbar">
+      <div class="search-wrap">
+        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+        </svg>
+        <input
+          class="search-input"
+          type="search"
+          placeholder="Search company, recipe, client…"
+          value={filters.q}
+          oninput={onSearchInput}
+        />
+      </div>
       <span class="result-count">
         {data.pagination.total} {data.pagination.total === 1 ? 'order' : 'orders'}
         {#if hasActiveFilters} (filtered){/if}
       </span>
+      <button
+        type="button"
+        class="toggle-btn"
+        class:active={filters.include_inactive}
+        aria-pressed={filters.include_inactive}
+        onclick={() => { filters.include_inactive = !filters.include_inactive; applyFilters(); }}
+      >
+        <span class="toggle-dot"></span>
+        {filters.include_inactive ? 'Hide deactivated' : 'Show deactivated'}
+      </button>
       <a href="/admin/orders/import" class="import-btn">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
           <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
@@ -582,6 +790,16 @@
       {#if form.success}
         <div class="bulk-banner bulk-banner-success">
           {form.count} {form.count === 1 ? 'order' : 'orders'} marked as {form.target}
+        </div>
+      {:else}
+        <div class="bulk-banner bulk-banner-error">
+          {form.error ?? 'Something went wrong'}
+        </div>
+      {/if}
+    {:else if form?.action === 'bulkActive'}
+      {#if form.success}
+        <div class="bulk-banner bulk-banner-success">
+          {form.count} {form.count === 1 ? 'order' : 'orders'} {form.active ? 'restored' : 'deactivated'}
         </div>
       {:else}
         <div class="bulk-banner bulk-banner-error">
@@ -615,15 +833,43 @@
             <button type="submit" class="bulk-btn bulk-btn-apply" disabled={selected.size === 0 || !bulkTarget}>
               Apply
             </button>
+            <button
+              type="button"
+              class="bulk-btn bulk-btn-icon"
+              disabled={selected.size === 0}
+              onclick={() => (deleteOpen = true)}
+              title="Deactivate selected orders"
+              aria-label="Deactivate selected orders"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="3 6 5 6 21 6"/>
+                <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+                <path d="M10 11v6M14 11v6"/>
+                <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
+              </svg>
+            </button>
           </div>
         </form>
-        <form method="POST" action="?/bulkStatus" use:enhance={() => { return async ({ update }) => { selected = new Set(); await update(); }; }}>
-          {#each thisWeekPendingIds as id}
-            <input type="hidden" name="order_id" value={id} />
-          {/each}
-          <input type="hidden" name="target_status" value="confirmed" />
-          <button type="submit" class="bulk-btn bulk-btn-week" disabled={thisWeekPendingIds.length === 0}>
-            Confirm all this week ({thisWeekPendingIds.length})
+        {#if filters.include_inactive}
+          <form method="POST" action="?/bulkActive" use:enhance={() => { return async ({ update }) => { selected = new Set(); await update(); }; }}>
+            {#each [...selected] as id}
+              <input type="hidden" name="order_id" value={id} />
+            {/each}
+            <input type="hidden" name="active" value="true" />
+            <button type="submit" class="bulk-btn bulk-btn-restore" disabled={selected.size === 0}>
+              Restore
+            </button>
+          </form>
+        {/if}
+        <form method="POST" action="?/confirmWeek" use:enhance={() => { return async ({ update }) => { selected = new Set(); await update(); }; }}>
+          <input type="hidden" name="filters" value={$page.url.search} />
+          <button
+            type="submit"
+            class="bulk-btn bulk-btn-week"
+            disabled={data.weekPendingCount === 0}
+            title="Confirm every pending order in this serving week that matches the current filters"
+          >
+            Confirm all pending · week of {weekLabel} ({data.weekPendingCount})
           </button>
         </form>
       </div>
@@ -650,8 +896,8 @@
               </th>
               <th>Company</th>
               <th>Recipe</th>
-              <th>Serving date</th>
               <th>Shipment date</th>
+              <th>Serving date</th>
               <th>Amount</th>
               <th>Source</th>
               <th>Status</th>
@@ -662,6 +908,7 @@
             {#each data.orders as order}
               {@const status = statusConfig[order.status]}
               <tr
+                class:row-inactive={!order.active}
                 onclick={() => goto(`/admin/orders/${order.id}`)}
                 style="cursor: pointer;"
               >
@@ -674,8 +921,8 @@
                 </td>
                 <td style="font-weight: 500;">{order.company_name}</td>
                 <td class="td-muted">{order.recipe_name}</td>
-                <td class="td-muted">{formatDate(order.serving_date)}</td>
                 <td class="td-muted">{order.shipment_date ? formatDate(order.shipment_date) : '—'}</td>
+                <td class="td-muted">{formatDate(order.serving_date)}</td>
                 <td class="td-muted">{order.amount}</td>
                 <td>
                   <span class="source-badge">
@@ -689,6 +936,7 @@
                   >
                     {status.label}
                   </span>
+                  {#if !order.active}<span class="inactive-tag">Deactivated</span>{/if}
                 </td>
                 <td class="td-muted">
                   {#if order.frozen}
@@ -714,3 +962,37 @@
     </div>
   </div>
 </div>
+
+<AlertDialog.Root bind:open={deleteOpen}>
+  <AlertDialog.Content>
+    <AlertDialog.Header>
+      <AlertDialog.Title>
+        Deactivate {selected.size} {selected.size === 1 ? 'order' : 'orders'}?
+      </AlertDialog.Title>
+      <AlertDialog.Description>
+        Deactivated orders are hidden from the orders list, status counts, exports and the client portal.
+        Nothing is erased, and you can restore them any time from “Show deactivated”.
+      </AlertDialog.Description>
+    </AlertDialog.Header>
+    <AlertDialog.Footer>
+      <AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
+      <form
+        method="POST"
+        action="?/bulkActive"
+        use:enhance={() => {
+          return async ({ update }) => {
+            deleteOpen = false;
+            selected = new Set();
+            await update();
+          };
+        }}
+      >
+        {#each [...selected] as id}
+          <input type="hidden" name="order_id" value={id} />
+        {/each}
+        <input type="hidden" name="active" value="false" />
+        <button type="submit" class="modal-danger-btn">Deactivate</button>
+      </form>
+    </AlertDialog.Footer>
+  </AlertDialog.Content>
+</AlertDialog.Root>

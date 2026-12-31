@@ -148,6 +148,7 @@ pub struct OrderSummaryRow {
     pub recurring: bool,
     pub client: Option<String>,
     pub created_at: DateTime<Utc>,
+    pub active: bool,
     pub company_name: String,
     pub recipe_name: Option<String>,
 }
@@ -202,6 +203,7 @@ pub struct OrderDetailRow {
     pub client: Option<String>,
     pub created_at: DateTime<Utc>,
     pub created_by_email: Option<String>,
+    pub active: bool,
     pub company: CompanyEmbed,
     pub recipe: Option<RecipeEmbed>,
 }
@@ -228,9 +230,103 @@ pub struct OrderFilters {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shipment_date: Option<NaiveDate>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub frozen: Option<bool>,
+    pub shipment_date_from: Option<NaiveDate>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shipment_date_to: Option<NaiveDate>,
+    #[serde(
+        default,
+        deserialize_with = "de_opt_bool",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub frozen: Option<bool>,
+    #[serde(
+        default,
+        deserialize_with = "de_opt_bool",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub chilled: Option<bool>,
+    /// Multi-select filters arrive as comma-separated query values,
+    /// e.g. `statuses=pending,confirmed`. Empty / absent = no filter.
+    #[serde(
+        default,
+        deserialize_with = "de_csv",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub statuses: Option<Vec<String>>,
+    #[serde(
+        default,
+        deserialize_with = "de_csv",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub order_sources: Option<Vec<String>>,
+    #[serde(
+        default,
+        deserialize_with = "de_csv",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub company_ids: Option<Vec<Uuid>>,
+    /// Free-text match over company name, recipe name, client and meal category.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub q: Option<String>,
+    /// Deactivated orders are hidden unless this is `Some(true)`.
+    #[serde(
+        default,
+        deserialize_with = "de_opt_bool",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub include_inactive: Option<bool>,
+}
+
+/// Parse an optional comma-separated query value into a `Vec<T>`.
+/// Blank input and blank items are ignored; an all-blank value is `None`.
+fn de_csv<'de, D, T>(de: D) -> Result<Option<Vec<T>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: std::str::FromStr,
+    T::Err: std::fmt::Display,
+{
+    let raw: Option<String> = Option::deserialize(de)?;
+    let Some(raw) = raw else { return Ok(None) };
+    let items = raw
+        .split(',')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|s| s.parse::<T>().map_err(serde::de::Error::custom))
+        .collect::<Result<Vec<T>, _>>()?;
+    Ok(if items.is_empty() { None } else { Some(items) })
+}
+
+/// Accept `true` / `false` as either a JSON bool or a query-string string.
+/// Needed because the paginated endpoint flattens this struct into the
+/// query, and serde's flatten buffers values as strings, which a plain
+/// `Option<bool>` rejects with a 500.
+fn de_opt_bool<'de, D>(de: D) -> Result<Option<bool>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum BoolOrStr {
+        Bool(bool),
+        Str(String),
+    }
+    match Option::<BoolOrStr>::deserialize(de)? {
+        None => Ok(None),
+        Some(BoolOrStr::Bool(b)) => Ok(Some(b)),
+        Some(BoolOrStr::Str(s)) => match s.trim() {
+            "" => Ok(None),
+            "true" => Ok(Some(true)),
+            "false" => Ok(Some(false)),
+            other => Err(serde::de::Error::custom(format!("invalid bool: {other}"))),
+        },
+    }
+}
+
+/// Escape LIKE wildcards so user text matches literally (Postgres default escape is `\`).
+fn escape_like(s: &str) -> String {
+    s.replace('\\', "\\\\")
+        .replace('%', "\\%")
+        .replace('_', "\\_")
 }
 
 /// Input to `create`. `status` / booleans default server-side (same
@@ -339,9 +435,42 @@ fn push_filters<'a>(qb: &mut QueryBuilder<'a, Postgres>, f: &'a OrderFilters) {
         push_cond(qb, "o.status = ");
         qb.push_bind(s);
     }
+    if let Some(ref ids) = f.company_ids {
+        push_cond(qb, "o.company_id = ANY(");
+        qb.push_bind(ids);
+        qb.push(")");
+    }
+    if let Some(ref list) = f.statuses {
+        push_cond(qb, "o.status = ANY(");
+        qb.push_bind(list);
+        qb.push(")");
+    }
     if let Some(ref s) = f.order_source {
         push_cond(qb, "o.order_source = ");
         qb.push_bind(s);
+    }
+    if let Some(ref list) = f.order_sources {
+        push_cond(qb, "o.order_source = ANY(");
+        qb.push_bind(list);
+        qb.push(")");
+    }
+    if let Some(ref q) = f.q {
+        let q = q.trim();
+        if !q.is_empty() {
+            let pattern = format!("%{}%", escape_like(q));
+            push_cond(qb, "(c.name ILIKE ");
+            qb.push_bind(pattern.clone());
+            qb.push(" OR r.name ILIKE ");
+            qb.push_bind(pattern.clone());
+            qb.push(" OR o.client ILIKE ");
+            qb.push_bind(pattern.clone());
+            qb.push(" OR o.meal_category ILIKE ");
+            qb.push_bind(pattern);
+            qb.push(")");
+        }
+    }
+    if f.include_inactive != Some(true) {
+        push_cond(qb, "o.active = TRUE");
     }
     if let Some(d) = f.serving_date_from {
         push_cond(qb, "o.serving_date >= ");
@@ -353,6 +482,14 @@ fn push_filters<'a>(qb: &mut QueryBuilder<'a, Postgres>, f: &'a OrderFilters) {
     }
     if let Some(d) = f.shipment_date {
         push_cond(qb, "o.shipment_date = ");
+        qb.push_bind(d);
+    }
+    if let Some(d) = f.shipment_date_from {
+        push_cond(qb, "o.shipment_date >= ");
+        qb.push_bind(d);
+    }
+    if let Some(d) = f.shipment_date_to {
+        push_cond(qb, "o.shipment_date <= ");
         qb.push_bind(d);
     }
     if let Some(b) = f.frozen {
@@ -371,7 +508,7 @@ const SUMMARY_SELECT: &str = "SELECT \
     o.amount::float8 AS amount, \
     o.portion_size::float8 AS portion_size, \
     o.day, o.serving_date, o.shipment_date, \
-    o.frozen, o.chilled, o.recurring, o.client, o.created_at, \
+    o.frozen, o.chilled, o.recurring, o.client, o.created_at, o.active, \
     c.name AS company_name, r.name AS recipe_name \
     FROM \"order\" o \
     JOIN company c ON c.id = o.company_id \
@@ -403,7 +540,8 @@ pub async fn list_paginated(
     // --- Count ---
     let mut count_qb: QueryBuilder<Postgres> = QueryBuilder::new(
         "SELECT COUNT(*) AS count FROM \"order\" o \
-         JOIN company c ON c.id = o.company_id",
+         JOIN company c ON c.id = o.company_id \
+         LEFT JOIN recipe r ON r.id = o.recipe_id",
     );
     push_filters(&mut count_qb, filters);
     let total: i64 = count_qb.build_query_scalar::<i64>().fetch_one(pool).await?;
@@ -449,6 +587,7 @@ pub async fn get_by_id(pool: &PgPool, id: Uuid) -> Result<Option<OrderDetailRow>
             o.recurring          AS "recurring!",
             o.client             AS "client?",
             o.created_at         AS "created_at!: DateTime<Utc>",
+            o.active             AS "active!",
             c.name               AS "company_name!",
             c.contact_email      AS "company_contact_email?",
             c.phone              AS "company_phone?",
@@ -502,6 +641,7 @@ pub async fn get_by_id(pool: &PgPool, id: Uuid) -> Result<Option<OrderDetailRow>
         client: row.client,
         created_at: row.created_at,
         created_by_email: row.created_by_email,
+        active: row.active,
         company: CompanyEmbed {
             id: row.company_id,
             name: row.company_name,
@@ -539,7 +679,8 @@ pub async fn counts_by_status(
         r#"
         SELECT status AS "status!", COUNT(*) AS "count!"
         FROM "order"
-        WHERE ($1::date IS NULL OR serving_date >= $1)
+        WHERE active
+          AND ($1::date IS NULL OR serving_date >= $1)
           AND ($2::date IS NULL OR serving_date <= $2)
         GROUP BY status
         "#,
@@ -848,7 +989,7 @@ pub async fn set_status_batch(
         r#"
         UPDATE "order"
         SET status = $2
-        WHERE id = ANY($1::uuid[])
+        WHERE id = ANY($1::uuid[]) AND active
         RETURNING
             id                    AS "id!: Uuid",
             company_id            AS "company_id!: Uuid",
@@ -894,6 +1035,31 @@ pub async fn get_company_id(pool: &PgPool, id: Uuid) -> Result<Option<Uuid>, sql
         id
     )
     .fetch_optional(pool)
+    .await
+}
+
+/// Soft delete / restore a batch of orders by flipping `active`. Only
+/// rows whose flag actually changes are touched and returned, so the
+/// returned ids are exactly the orders that were affected.
+pub async fn set_active_batch(
+    pool: &PgPool,
+    ids: &[Uuid],
+    active: bool,
+) -> Result<Vec<Uuid>, sqlx::Error> {
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    sqlx::query_scalar!(
+        r#"
+        UPDATE "order"
+        SET active = $2
+        WHERE id = ANY($1::uuid[]) AND active <> $2
+        RETURNING id AS "id!: Uuid"
+        "#,
+        ids,
+        active,
+    )
+    .fetch_all(pool)
     .await
 }
 
