@@ -240,7 +240,7 @@ pub async fn get_invoice_data(
             (o.amount * r.price_per_meal)::float8 AS "line_total!: f64"
         FROM "order" o
         JOIN recipe r ON r.id = o.recipe_id
-        WHERE o.company_id = $1
+        WHERE o.active AND o.company_id = $1
           AND o.status IN ('confirmed', 'fulfilled')
           AND o.serving_date >= $2
           AND o.serving_date <= $3

@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { PageData, ActionData } from './$types';
   import { enhance } from '$app/forms';
+  import IngredientPicker from '$lib/components/ingredient-picker.svelte';
 
   const { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -411,16 +412,12 @@
               action="?/addIngredient"
               use:enhance
             >
-              <select
-                name="ingredient_id"
-                class:error={!!addIngredientErrors?.ingredient_id}
+              <IngredientPicker
+                options={data.availableIngredients}
                 bind:value={addIngredientId}
-              >
-                <option value="">Select ingredient…</option>
-                {#each data.availableIngredients as ing}
-                  <option value={ing.id}>{ing.name}</option>
-                {/each}
-              </select>
+                formId="add-ingredient-form"
+                hasError={!!addIngredientErrors?.ingredient_id}
+              />
               {#if addIngredientErrors?.ingredient_id}
                 <p class="add-row-error">{addIngredientErrors.ingredient_id}</p>
               {/if}
