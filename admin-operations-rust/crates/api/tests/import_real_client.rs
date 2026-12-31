@@ -193,3 +193,18 @@ async fn clean_fixture_inserts_350_with_no_warnings(pool: PgPool) {
         "clean fixture should emit zero warnings"
     );
 }
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn imported_orders_arrive_confirmed(pool: PgPool) {
+    // Spreadsheet orders are confirmed on arrival; nothing is left pending.
+    let result = import_fixture(pool.clone(), CLEAN).await;
+    assert!(result.inserted > 0, "fixture should insert rows");
+
+    let statuses: Vec<String> = sqlx::query_scalar(
+        r#"SELECT DISTINCT status FROM "order" WHERE order_source = 'excel_import' ORDER BY 1"#,
+    )
+    .fetch_all(&pool)
+    .await
+    .expect("query statuses");
+    assert_eq!(statuses, vec!["confirmed".to_string()]);
+}
