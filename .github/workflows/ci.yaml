@@ -360,6 +360,8 @@ jobs:
       POSTGRES_PASSWORD: test
       POSTGRES_DB: meals_test
       POSTGRES_HOST: localhost
+      # global-setup.ts must not recompile the artifact this job downloads.
+      PREBUILT_RUST_API: '1'
       BETTER_AUTH_SECRET: ci-secret-not-used-in-prod
       BETTER_AUTH_URL: http://localhost:5174
       PLAYWRIGHT_BASE_URL: http://localhost:5174
