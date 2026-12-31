@@ -1278,3 +1278,70 @@ async fn malformed_date_returns_400(pool: PgPool) {
 
     server.stop().await;
 }
+
+// ===========================================================================
+// Deactivated orders are soft-deleted: they must not count toward insights.
+// ===========================================================================
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn insights_exclude_deactivated_orders(pool: PgPool) {
+    let c = seed_company(&pool, "InsightsSoftDelete").await;
+    let r = seed_recipe(&pool, "SoftDeleteRecipe").await;
+    seed_order(
+        &pool,
+        c,
+        r,
+        "confirmed",
+        "admin_manual",
+        4.0,
+        date(2026, 6, 10),
+    )
+    .await;
+    let gone = seed_order(
+        &pool,
+        c,
+        r,
+        "confirmed",
+        "admin_manual",
+        10.0,
+        date(2026, 6, 11),
+    )
+    .await;
+    db::queries::orders::set_active_batch(&pool, &[gone], false)
+        .await
+        .expect("deactivate");
+
+    let user = seed_user(&pool).await;
+    let server = spawn_server(pool).await;
+
+    // KPI: only the live 4 meals count.
+    let kpi: KpiMetrics = decode_ok(
+        get_admin(
+            &server,
+            &user.id,
+            "/api/insights/kpi?from=2026-06-01&to=2026-06-30&prior_from=2026-05-01&prior_to=2026-05-31",
+        )
+        .await,
+    )
+    .await;
+    assert_eq!(kpi.total_meals, 4.0);
+    assert_eq!(kpi.status_counts.confirmed, 1);
+
+    // Volume series: sums the live rows only.
+    let volume: Vec<serde_json::Value> = decode_ok(
+        get_admin(
+            &server,
+            &user.id,
+            "/api/insights/volume?from=2026-06-01&to=2026-06-30",
+        )
+        .await,
+    )
+    .await;
+    let total: f64 = volume
+        .iter()
+        .map(|row| row["total"].as_f64().unwrap_or(0.0))
+        .sum();
+    assert_eq!(total, 4.0);
+
+    server.stop().await;
+}
