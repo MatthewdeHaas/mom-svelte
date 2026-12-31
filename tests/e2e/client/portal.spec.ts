@@ -157,10 +157,7 @@ test('menu page shows recipe name from seeded menu', async ({ clientPage }) => {
 	await expect(clientPage.getByText(E2E_MENU_RECIPE_NAME).first()).toBeVisible();
 });
 
-test('already-ordered slot shows "Ordered" badge and no Order button', async ({
-	clientPage,
-	authState
-}) => {
+test('already-ordered slot shows "Ordered" badge and no Order button', async ({ clientPage }) => {
 	// The global-setup inserts a confirmed order on the next weekday.
 	// The menu page should show that slot as already ordered.
 	await clientPage.goto('/client/menu');
@@ -169,7 +166,7 @@ test('already-ordered slot shows "Ordered" badge and no Order button', async ({
 });
 
 // Time edge case: menu with end_date in the past shows nothing
-test('expired menu shows no slots (empty state)', async ({ clientPage, authState }) => {
+test('expired menu shows no slots (empty state)', async ({ clientPage }) => {
 	// We test this by directly checking: if we navigate to /client/menu
 	// and all menus were expired, we'd see the empty state. Since the seeded
 	// menu IS active, we verify the empty-state message doesn't appear.
@@ -181,7 +178,7 @@ test('expired menu shows no slots (empty state)', async ({ clientPage, authState
 // Order placement
 // ---------------------------------------------------------------------------
 
-test('order form pre-populates from menu slot URL params', async ({ clientPage, authState }) => {
+test('order form pre-populates from menu slot URL params', async ({ clientPage }) => {
 	// Navigate to menu, click an Order button, verify form is pre-populated
 	await clientPage.goto('/client/menu');
 	const firstOrderLink = clientPage.getByRole('link', { name: 'Order', exact: true }).first();

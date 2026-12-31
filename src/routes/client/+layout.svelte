@@ -1,9 +1,11 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
+	import type { Pathname } from '$app/types';
 	import { page } from '$app/stores';
 
 	let { children, data } = $props();
 
-	const navItems = [
+	const navItems: { label: string; href: Pathname }[] = [
 		{ label: 'Dashboard', href: '/client' },
 		{ label: 'Menu', href: '/client/menu' },
 		{ label: 'Orders', href: '/client/orders' },
@@ -15,7 +17,7 @@
 
 <div class="shell">
 	<header class="topbar">
-		<a href="/client" class="brand">
+		<a href={resolve('/client')} class="brand">
 			<div class="brand-mark">
 				<svg viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
 					<path
@@ -27,8 +29,10 @@
 		</a>
 
 		<nav>
-			{#each navItems as item}
+			{#each navItems as item (item.href)}
+				<!-- eslint-disable svelte/no-navigation-without-resolve -->
 				<a href={item.href} class:active={$page.url.pathname === item.href}>{item.label}</a>
+				<!-- eslint-enable svelte/no-navigation-without-resolve -->
 			{/each}
 		</nav>
 

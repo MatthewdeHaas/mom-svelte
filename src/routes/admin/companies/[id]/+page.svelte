@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import type { PageData, ActionData } from './$types';
 	import { enhance } from '$app/forms';
 	import type { OrderStatus } from '$lib/types';
@@ -43,12 +44,9 @@
 
 	// Surface the most recent 5 orders for the summary panel
 	const recentOrders = $derived(data.orders.slice(0, 5));
-	const activeInvites = $derived(
-		data.invites.filter((i) => !i.used_at && new Date(i.expires_at) >= new Date())
-	);
 </script>
 
-<a href="/admin/companies" class="back-link">
+<a href={resolve('/admin/companies')} class="back-link">
 	<svg
 		width="14"
 		height="14"
@@ -72,7 +70,9 @@
 		</h1>
 		<p class="page-sub">Client since {formatDate(data.company.created_at)}</p>
 	</div>
-	<a href="/admin/orders?company_id={data.company.id}" class="btn btn-ghost"> View all orders </a>
+	<a href="{resolve('/admin/orders')}?company_id={data.company.id}" class="btn btn-ghost">
+		View all orders
+	</a>
 </div>
 
 {#if form?.action === 'update' && form?.success}
@@ -254,7 +254,7 @@
 				<div class="card-body" style="padding-top: 0;">
 					<div class="invite-history">
 						<p class="invite-history-title">Invite history</p>
-						{#each data.invites as invite}
+						{#each data.invites as invite (invite.id)}
 							{@const status = inviteStatus(invite)}
 							<div class="invite-item">
 								<div>
@@ -410,7 +410,7 @@
 				<div class="card-body" style="padding-top: 0;">
 					<div class="invite-history">
 						<p class="invite-history-title">Existing users</p>
-						{#each data.users as u}
+						{#each data.users as u (u.id)}
 							<div class="invite-item">
 								<div>
 									<p class="invite-email">{u.name || u.email}</p>
@@ -464,11 +464,13 @@
 				{:else}
 					<table class="mini-table">
 						<tbody>
-							{#each recentOrders as order}
+							{#each recentOrders as order (order.id)}
 								{@const status = statusConfig[order.status as OrderStatus]}
 								<tr>
 									<td>
-										<a href="/admin/orders/{order.id}" class="td-link">{order.recipe_name}</a>
+										<a href={resolve('/admin/orders/[id]', { id: order.id })} class="td-link"
+											>{order.recipe_name}</a
+										>
 										<div class="td-muted" style="font-size: 11.5px; margin-top: 1px;">
 											{formatDate(order.serving_date)}
 										</div>
@@ -486,7 +488,7 @@
 						</tbody>
 					</table>
 					{#if data.orders.length > 5}
-						<a href="/admin/orders?company_id={data.company.id}" class="view-all-link">
+						<a href="{resolve('/admin/orders')}?company_id={data.company.id}" class="view-all-link">
 							View all {data.orders.length} orders →
 						</a>
 					{/if}
@@ -505,7 +507,7 @@
 					<p class="empty-side">No persons linked to this company.</p>
 				{:else}
 					<div class="pill-list">
-						{#each data.persons as person}
+						{#each data.persons as person (person.id)}
 							<span class="person-pill">{person.name}</span>
 						{/each}
 					</div>

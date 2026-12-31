@@ -29,6 +29,7 @@
 </script>
 
 <script lang="ts">
+	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
 
@@ -47,17 +48,21 @@
 	const rangeEnd = $derived(Math.min(props.page * props.perPage, props.total));
 
 	function navigateToPage(newPage: number) {
-		const params = new URLSearchParams($page.url.searchParams);
+		const params = new SvelteURLSearchParams($page.url.searchParams);
 		if (newPage <= 1) params.delete('page');
 		else params.set('page', String(newPage));
+		// Relative query on the current page; resolve() rejects non-absolute paths.
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
 		goto(`?${params.toString()}`, { replaceState: true });
 	}
 
 	function changePerPage(e: Event) {
 		const val = (e.target as HTMLSelectElement).value;
-		const params = new URLSearchParams($page.url.searchParams);
+		const params = new SvelteURLSearchParams($page.url.searchParams);
 		params.set('per_page', val);
 		params.delete('page'); // reset to page 1
+		// Relative query on the current page; resolve() rejects non-absolute paths.
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
 		goto(`?${params.toString()}`, { replaceState: true });
 	}
 </script>
@@ -68,7 +73,7 @@
 			<span>Showing {rangeStart}–{rangeEnd} of {props.total}</span>
 			<span>
 				<select class="per-page-select" onchange={changePerPage}>
-					{#each PER_PAGE_OPTIONS as opt}
+					{#each PER_PAGE_OPTIONS as opt (opt)}
 						<option value={String(opt)} selected={opt === props.perPage}>{opt} / page</option>
 					{/each}
 				</select>
@@ -85,7 +90,7 @@
 				&lsaquo;
 			</button>
 
-			{#each pageNumbers(props.page, props.totalPages) as num}
+			{#each pageNumbers(props.page, props.totalPages) as num (num)}
 				{#if num === -1}
 					<span class="page-ellipsis">&hellip;</span>
 				{:else}

@@ -1,6 +1,6 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { enhance } from '$app/forms';
-	import type { OrderSummary } from '$lib/types';
 
 	let { data } = $props();
 
@@ -32,13 +32,13 @@
 		<h1>Orders</h1>
 		<p class="sub">All orders placed for your account.</p>
 	</div>
-	<a href="/client/menu" class="btn btn-primary">Place an order</a>
+	<a href={resolve('/client/menu')} class="btn btn-primary">Place an order</a>
 </div>
 
 {#if data.orders.length === 0}
 	<p class="empty">
-		No orders yet. <a href="/client/menu" style="color:#C9718A;">Browse the menu</a> to place your first
-		order.
+		No orders yet. <a href={resolve('/client/menu')} style="color:#C9718A;">Browse the menu</a> to place
+		your first order.
 	</p>
 {:else}
 	<table>
@@ -52,7 +52,7 @@
 			</tr>
 		</thead>
 		<tbody>
-			{#each data.orders as order}
+			{#each data.orders as order (order.id)}
 				<tr>
 					<td>{order.recipe_name ?? 'Custom order'}</td>
 					<td>{formatDate(order.serving_date)}</td>

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
+	import type { Pathname } from '$app/types';
 	import type { LayoutData } from './$types';
 	import type { Snippet } from 'svelte';
 	import { page } from '$app/stores';
@@ -13,12 +15,8 @@
 		if (UUID_PREFIX.test(last)) return 'Details';
 		return last.replace(/-/g, ' ');
 	});
-	import { goto } from '$app/navigation';
-	import { Separator } from '$lib/components/ui/separator';
-	import { Badge } from '$lib/components/ui/badge';
 	import { Sheet, SheetContent, SheetTrigger } from '$lib/components/ui/sheet';
-	import { Button, buttonVariants } from '$lib/components/ui/button';
-	import { Tooltip, TooltipContent, TooltipTrigger } from '$lib/components/ui/tooltip';
+	import { buttonVariants } from '$lib/components/ui/button';
 
 	// Icon imports
 	import {
@@ -42,7 +40,7 @@
 
 	type NavItem = {
 		label: string;
-		href: string;
+		href: Pathname;
 		icon: typeof LayoutDashboard;
 		badge?: string;
 	};
@@ -91,10 +89,6 @@
 		}
 	];
 
-	function isActive(href: string): boolean {
-		return $page.url.pathname === href || $page.url.pathname.startsWith(href + '/');
-	}
-
 	function isRootActive(href: string): boolean {
 		// Dashboard exact match; others prefix match
 		if (href === '/admin/dashboard') return $page.url.pathname === href;
@@ -113,7 +107,7 @@
 <div class="shell">
 	<!-- Desktop sidebar -->
 	<aside class="sidebar">
-		<a href="/admin/dashboard" class="sidebar-logo">
+		<a href={resolve('/admin/dashboard')} class="sidebar-logo">
 			<div class="logo-mark">
 				<!-- Simple fork icon, inline SVG to avoid extra dep -->
 				<svg viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
@@ -129,13 +123,14 @@
 		</a>
 
 		<nav class="nav-body">
-			{#each nav as section, i}
+			{#each nav as section, i (i)}
 				{#if i > 0}
 					<div class="nav-divider"></div>
 				{/if}
 				<div class="nav-section">
 					<p class="nav-section-title">{section.title}</p>
-					{#each section.items as item}
+					{#each section.items as item (item.href)}
+						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
 						<a href={item.href} class="nav-item" class:active={isRootActive(item.href)}>
 							<item.icon />
 							{item.label}
@@ -193,10 +188,11 @@
 					>
 						<!-- Re-use same nav structure for mobile sheet -->
 						<nav style="padding: 16px 0;">
-							{#each nav as section}
+							{#each nav as section, i (i)}
 								<div style="padding: 0 8px; margin-bottom: 8px;">
 									<p class="nav-section-title">{section.title}</p>
-									{#each section.items as item}
+									{#each section.items as item (item.href)}
+										<!-- eslint-disable svelte/no-navigation-without-resolve -->
 										<a
 											href={item.href}
 											class="nav-item"
@@ -206,6 +202,7 @@
 											<item.icon />
 											{item.label}
 										</a>
+										<!-- eslint-enable svelte/no-navigation-without-resolve -->
 									{/each}
 								</div>
 							{/each}

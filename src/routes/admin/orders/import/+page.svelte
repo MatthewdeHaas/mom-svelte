@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
+	import { SvelteMap } from 'svelte/reactivity';
 	import type { ActionData } from './$types';
 	import type { ImportWarning } from '$lib/types';
 	import { enhance } from '$app/forms';
@@ -18,7 +20,7 @@
 	function groupWarnings(warnings: ImportWarning[] | undefined): GroupedWarning[] {
 		if (!warnings?.length) return [];
 		const sheetLevel: GroupedWarning[] = [];
-		const byCode = new Map<string, GroupedWarning>();
+		const byCode = new SvelteMap<string, GroupedWarning>();
 		for (const w of warnings) {
 			if (w.row === null) {
 				sheetLevel.push({ code: w.code, message: w.message, rows: [], sheetLevel: true });
@@ -89,7 +91,7 @@
 	});
 </script>
 
-<a href="/admin/orders" class="back-link">
+<a href={resolve('/admin/orders')} class="back-link">
 	<svg
 		width="14"
 		height="14"
@@ -159,7 +161,7 @@
 			</div>
 		</div>
 		<div class="warnings-body">
-			{#each groupedWarnings as w}
+			{#each groupedWarnings as w (w.code)}
 				<div class="warning-row">
 					<span class="code">{w.code}</span>
 					{w.message}
@@ -209,7 +211,7 @@
 					</tr>
 				</thead>
 				<tbody>
-					{#each form.importErrors as err}
+					{#each form.importErrors as err, i (i)}
 						<tr>
 							<td style="font-weight: 600; color: #A32D2D;">{err.row}</td>
 							<td>
@@ -320,7 +322,7 @@
 			</div>
 
 			<div class="card-footer">
-				<a href="/admin/orders" class="btn btn-ghost">Cancel</a>
+				<a href={resolve('/admin/orders')} class="btn btn-ghost">Cancel</a>
 				<button type="submit" class="btn btn-primary" disabled={!selectedFile}>
 					<svg
 						width="14"
@@ -349,7 +351,7 @@
 				<p class="card-sub">Column headers must match exactly</p>
 			</div>
 			<a
-				href="/admin/orders/import/template"
+				href={resolve('/admin/orders/import/template')}
 				class="btn btn-ghost"
 				style="flex-shrink: 0; font-size: 12.5px; padding: 6px 12px;"
 			>
@@ -387,7 +389,7 @@
 					</tr>
 				</thead>
 				<tbody>
-					{#each [{ col: 'Customer', req: true, note: 'Must match existing company name' }, { col: 'Recipe', req: true, note: 'Must match existing recipe name' }, { col: 'Serving Date', req: true, note: 'YYYY-MM-DD' }, { col: 'Order Amount', req: true, note: 'Positive number' }, { col: 'Meal', req: true, note: 'Breakfast, Lunch, Snack, Snack R, or Dinner' }, { col: 'Shipment Date', req: true, note: 'YYYY-MM-DD, ≤ serving date' }, { col: 'Portion Size', req: false, note: 'Positive number (grams/units per serving)' }, { col: 'Day', req: false, note: '1-7 (production cycle day)' }, { col: 'Storage', req: false, note: 'f = frozen, c = chilled (blank = ambient)' }, { col: 'Client', req: false, note: 'Client name and/or allergens' }] as row}
+					{#each [{ col: 'Customer', req: true, note: 'Must match existing company name' }, { col: 'Recipe', req: true, note: 'Must match existing recipe name' }, { col: 'Serving Date', req: true, note: 'YYYY-MM-DD' }, { col: 'Order Amount', req: true, note: 'Positive number' }, { col: 'Meal', req: true, note: 'Breakfast, Lunch, Snack, Snack R, or Dinner' }, { col: 'Shipment Date', req: true, note: 'YYYY-MM-DD, ≤ serving date' }, { col: 'Portion Size', req: false, note: 'Positive number (grams/units per serving)' }, { col: 'Day', req: false, note: '1-7 (production cycle day)' }, { col: 'Storage', req: false, note: 'f = frozen, c = chilled (blank = ambient)' }, { col: 'Client', req: false, note: 'Client name and/or allergens' }] as row (row.col)}
 						<tr>
 							<td
 								style="padding: 7px 10px; font-family: monospace; font-size: 12px; border-bottom: 1px solid var(--motm-border); color: var(--motm-text);"

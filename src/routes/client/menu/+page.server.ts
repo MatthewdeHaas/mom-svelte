@@ -4,7 +4,7 @@ import {
 	getPersonsWithAllergensByCompany
 } from '$lib/server/queries/_rust-dispatch';
 import { callerFromLocals } from '$lib/server/api-client';
-import type { MenuWithRecipes, PersonWithAllergens, OrderSummary, DayOfWeek } from '$lib/types';
+import type { DayOfWeek } from '$lib/types';
 import type { PageServerLoad } from './$types';
 
 // The menu uses a cycle_week (1–4) + day_of_week model.

@@ -157,7 +157,7 @@
 {/if}
 
 <div class="export-grid">
-	{#each EXPORTS as exp, i}
+	{#each EXPORTS as exp, i (exp.endpoint)}
 		{@const state = states[i]}
 		{@const todayStr = todayEST()}
 		{@const { from: wFrom, to: wTo } = weekBoundsEST(dates[i])}
@@ -295,7 +295,7 @@
 								? `Week of ${formatWeekDisplay(wFrom, wTo)}`
 								: formatDateDisplay(dates[i])}
 						</p>
-						{#each previewLines(exp.endpoint, state.data) as line}
+						{#each previewLines(exp.endpoint, state.data) as line, i (i)}
 							<span class="preview-line">{line}</span>
 						{/each}
 						{#if previewLines(exp.endpoint, state.data).length === 0}
@@ -323,6 +323,7 @@
 						</button>
 					{/if}
 
+					<!-- eslint-disable svelte/no-navigation-without-resolve -->
 					<a
 						href={state.phase === 'preview' ? buildUrl(i, exp.endpoint) : undefined}
 						class="download-btn"
@@ -343,6 +344,7 @@
 						</svg>
 						Download
 					</a>
+					<!-- eslint-enable svelte/no-navigation-without-resolve -->
 				</div>
 			</div>
 		</div>

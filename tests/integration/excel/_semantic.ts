@@ -426,7 +426,7 @@ function normalizePdfRun(run: string): string | null {
 	// NFC + collapse whitespace (incl. nbsp) + trim
 	let s = run
 		.normalize('NFC')
-		.replace(/[\s ]+/g, ' ')
+		.replace(/[\s\u00a0]+/g, ' ')
 		.trim();
 	if (!s) return null;
 
@@ -521,7 +521,6 @@ function walkContentStream(stream: string): string[] {
 					const two = body.substr(i, 2);
 					const three = body.substr(i, 3);
 					const afterTwo = body[i + 2];
-					const afterThree = body[i + 3];
 					const isPositioning =
 						((two === 'Td' || two === 'TD' || two === 'Tm') &&
 							(afterTwo === undefined || /[\s\r\n]/.test(afterTwo))) ||

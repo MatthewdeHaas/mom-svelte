@@ -13,9 +13,6 @@ export function todayEST(): string {
  * of the ISO week containing that date, in EST.
  */
 export function weekBoundsEST(dateStr: string): { from: string; to: string } {
-	// Parse as EST midnight
-	const d = new Date(new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(dateStr)));
-
 	// Re-parse so we can do arithmetic
 	const local = new Date(`${dateStr}T00:00:00`);
 	const day = local.getDay(); // 0 = Sun

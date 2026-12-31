@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { PageData } from './$types';
 	import type { OrderSource } from '$lib/types';
-	import { todayEST, shiftDate, formatDateDisplay } from '$lib/utils/dates';
+	import { todayEST, shiftDate } from '$lib/utils/dates';
 	import InsightPanel from '$lib/components/insights/InsightPanel.svelte';
 	import LineChart from '$lib/components/insights/LineChart.svelte';
 	import BarChart from '$lib/components/insights/BarChart.svelte';
@@ -110,7 +110,7 @@
 			byCompany: typeof attendance.data extends { byCompany: infer T } | null ? T : never;
 		}>('attendance')
 			.then((d) => {
-				attendance = { loading: false, error: null, data: d as any };
+				attendance = { loading: false, error: null, data: d };
 			})
 			.catch((e) => {
 				attendance = { loading: false, error: e.message, data: null };
@@ -225,7 +225,7 @@
 					</tr>
 				</thead>
 				<tbody>
-					{#each topRecipes.data as recipe, i}
+					{#each topRecipes.data as recipe, i (recipe.name)}
 						<tr>
 							<td class="td-muted">{i + 1}</td>
 							<td>{recipe.name}</td>
@@ -271,7 +271,7 @@
 						</tr>
 					</thead>
 					<tbody>
-						{#each ingredients.data as ing}
+						{#each ingredients.data as ing (ing.name)}
 							<tr>
 								<td>{ing.name}</td>
 								<td class="td-right">{Math.round(ing.total_amount * 10) / 10}</td>
@@ -320,7 +320,7 @@
 					</tr>
 				</thead>
 				<tbody>
-					{#each attendance.data.byCompany as row}
+					{#each attendance.data.byCompany as row (row.company_name)}
 						<tr>
 							<td>{row.company_name}</td>
 							<td class="td-right">{row.attending}</td>

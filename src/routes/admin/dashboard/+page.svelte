@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import type { PageData } from './$types';
 	import type { OrderStatus } from '$lib/types';
 
@@ -59,7 +60,7 @@
 <!-- Recent orders -->
 <div class="section-header">
 	<span class="section-title">Recent orders</span>
-	<a href="/admin/orders" class="section-link">View all →</a>
+	<a href={resolve('/admin/orders')} class="section-link">View all →</a>
 </div>
 
 <div class="table-wrap">
@@ -78,11 +79,11 @@
 				</tr>
 			</thead>
 			<tbody>
-				{#each data.recentOrders as order}
+				{#each data.recentOrders as order (order.id)}
 					{@const status = statusConfig[order.status as OrderStatus]}
 					<tr>
 						<td>
-							<a href="/admin/orders/{order.id}" class="td-link">
+							<a href={resolve('/admin/orders/[id]', { id: order.id })} class="td-link">
 								{order.company_name}
 							</a>
 						</td>

@@ -34,7 +34,7 @@
 		const invoice = form.invoice;
 		const header = 'Date,Recipe,Qty,Unit Price,Line Total';
 		const rows = invoice.line_items.map(
-			(item: any) =>
+			(item) =>
 				`${new Date(item.serving_date).toISOString().slice(0, 10)},${item.recipe_name},${item.amount},${item.unit_price.toFixed(2)},${item.line_total.toFixed(2)}`
 		);
 		rows.push(`,,,,`);
@@ -73,7 +73,7 @@
 				<label for="inv-company">Company</label>
 				<select id="inv-company" name="company_id" bind:value={invoiceCompany}>
 					<option value="">Select company...</option>
-					{#each data.companies as company}
+					{#each data.companies as company (company.id)}
 						<option value={company.id}>{company.name}</option>
 					{/each}
 				</select>
@@ -121,7 +121,7 @@
 							</tr>
 						</thead>
 						<tbody>
-							{#each form.invoice.line_items as item}
+							{#each form.invoice.line_items as item, i (i)}
 								<tr>
 									<td class="td-muted">{formatDate(item.serving_date)}</td>
 									<td style="font-weight: 500;">{item.recipe_name}</td>
@@ -165,7 +165,7 @@
 					</tr>
 				</thead>
 				<tbody>
-					{#each data.margins as recipe}
+					{#each data.margins as recipe (recipe.id)}
 						<tr>
 							<td style="font-weight: 500;">{recipe.name}</td>
 							<td class="right td-muted">{formatCurrency(recipe.ingredient_cost)}</td>

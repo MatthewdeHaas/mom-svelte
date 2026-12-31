@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
+	import { SvelteSet } from 'svelte/reactivity';
 	import type { PageData, ActionData } from './$types';
 	import { enhance } from '$app/forms';
 
@@ -13,13 +15,13 @@
 	let selected = $state<Set<string>>(new Set());
 
 	$effect(() => {
-		selected = new Set(initialIds);
+		selected = new SvelteSet(initialIds);
 	});
 
 	function toggleAllergen(id: string) {
 		if (selected.has(id)) selected.delete(id);
 		else selected.add(id);
-		selected = new Set(selected);
+		selected = new SvelteSet(selected);
 	}
 
 	// Re-sync when the page data updates after a successful action
@@ -30,7 +32,7 @@
 	});
 </script>
 
-<a href="/admin/ingredients" class="back-link">
+<a href={resolve('/admin/ingredients')} class="back-link">
 	<svg
 		width="14"
 		height="14"
@@ -103,7 +105,7 @@
 
 	<form method="POST" action="?/update" use:enhance>
 		<!-- Hidden inputs for selected allergens -->
-		{#each [...selected] as id}
+		{#each [...selected] as id (id)}
 			<input type="hidden" name="allergen_ids" value={id} />
 		{/each}
 
@@ -153,7 +155,7 @@
 					</p>
 				{:else}
 					<div class="pill-group">
-						{#each data.allergens as allergen}
+						{#each data.allergens as allergen (allergen.id)}
 							<button
 								type="button"
 								class="pill-toggle"

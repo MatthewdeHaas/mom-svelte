@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
+	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import type { PageData } from './$types';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
@@ -23,11 +25,13 @@
 	}
 
 	function syncParams(inactive = data.showInactive) {
-		const params = new URLSearchParams($page.url.searchParams);
+		const params = new SvelteURLSearchParams($page.url.searchParams);
 		if (search) params.set('q', search);
 		else params.delete('q');
 		if (inactive) params.set('inactive', 'true');
 		else params.delete('inactive');
+		// Relative query on the current page; resolve() rejects non-absolute paths.
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
 		goto(`?${params.toString()}`, { keepFocus: true, replaceState: true });
 	}
 
@@ -68,7 +72,7 @@
 		{data.showInactive ? 'Hiding inactive' : 'Show inactive'}
 	</button>
 
-	<a href="/admin/menus/new" class="new-btn">
+	<a href={resolve('/admin/menus/new')} class="new-btn">
 		<svg
 			width="14"
 			height="14"
@@ -106,8 +110,11 @@
 				</tr>
 			</thead>
 			<tbody>
-				{#each data.menus as menu}
-					<tr onclick={() => goto(`/admin/menus/${menu.id}`)} style="cursor: pointer;">
+				{#each data.menus as menu (menu.id)}
+					<tr
+						onclick={() => goto(resolve('/admin/menus/[id]', { id: menu.id }))}
+						style="cursor: pointer;"
+					>
 						<td style="font-weight: 500;">{menu.name}</td>
 						<td class="td-muted">{menu.start_date ? formatDate(menu.start_date) : '—'}</td>
 						<td class="td-muted">{menu.end_date ? formatDate(menu.end_date) : '—'}</td>

@@ -98,7 +98,7 @@ async function suppressViteFullReload(page: Page) {
 	await page.addInitScript(() => {
 		const NativeWebSocket = window.WebSocket;
 
-		// @ts-ignore
+		// @ts-expect-error (window.WebSocket is reassigned intentionally)
 		window.WebSocket = function (url: string, protocols?: string | string[]) {
 			const ws = new NativeWebSocket(url, protocols);
 
@@ -159,10 +159,12 @@ async function suppressViteFullReload(page: Page) {
 
 		// Copy static properties from native WebSocket
 		window.WebSocket.prototype = NativeWebSocket.prototype;
-		(window.WebSocket as any).CONNECTING = NativeWebSocket.CONNECTING;
-		(window.WebSocket as any).OPEN = NativeWebSocket.OPEN;
-		(window.WebSocket as any).CLOSING = NativeWebSocket.CLOSING;
-		(window.WebSocket as any).CLOSED = NativeWebSocket.CLOSED;
+		Object.assign(window.WebSocket, {
+			CONNECTING: NativeWebSocket.CONNECTING,
+			OPEN: NativeWebSocket.OPEN,
+			CLOSING: NativeWebSocket.CLOSING,
+			CLOSED: NativeWebSocket.CLOSED
+		});
 	});
 }
 
@@ -174,6 +176,8 @@ type Fixtures = {
 };
 
 export const test = base.extend<Fixtures>({
+	// Playwright requires an object pattern as the first fixture argument.
+	// eslint-disable-next-line no-empty-pattern
 	authState: async ({}, use) => {
 		await use(loadState());
 	},

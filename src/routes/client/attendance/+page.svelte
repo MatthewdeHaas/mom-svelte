@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { enhance } from '$app/forms';
 	import type { PageData, ActionData } from './$types';
 
@@ -62,7 +63,7 @@
 	<div class="empty-card">
 		<p class="empty-title">No people on your roster</p>
 		<p class="empty-body">
-			<a href="/client/roster">Add people to your roster</a> before tracking attendance.
+			<a href={resolve('/client/roster')}>Add people to your roster</a> before tracking attendance.
 		</p>
 	</div>
 {:else if !hasDates}
@@ -70,7 +71,7 @@
 		<p class="empty-title">No upcoming service dates</p>
 		<p class="empty-body">
 			Attendance is shown for dates with confirmed or pending orders.
-			<a href="/client/menu">Place an order</a> to see dates here.
+			<a href={resolve('/client/menu')}>Place an order</a> to see dates here.
 		</p>
 	</div>
 {:else}
@@ -100,8 +101,8 @@
       Hidden inputs are kept for progressive enhancement (no-JS fallback)
       but the enhance callback above overrides FormData with live grid state.
     -->
-		{#each data.persons as person}
-			{#each data.dates as date}
+		{#each data.persons as person (person.id)}
+			{#each data.dates as date (date)}
 				<input
 					type="hidden"
 					name="att|{person.id}|{date}"
@@ -115,7 +116,7 @@
 				<thead>
 					<tr>
 						<th class="name-col">Person</th>
-						{#each data.dates as date}
+						{#each data.dates as date (date)}
 							<th>
 								{shortDate(date)}
 								<span class="date-day">{dayName(date)}</span>
@@ -125,10 +126,10 @@
 				</thead>
 
 				<tbody>
-					{#each data.persons as person}
+					{#each data.persons as person (person.id)}
 						<tr>
 							<td class="name-col">{person.name}</td>
-							{#each data.dates as date}
+							{#each data.dates as date (date)}
 								<td class="check-col">
 									<div class="check-wrap">
 										<input
@@ -146,7 +147,7 @@
 				<tfoot>
 					<tr>
 						<td class="name-col">Total attending</td>
-						{#each data.dates as date}
+						{#each data.dates as date (date)}
 							<td>{columnCount(date)}</td>
 						{/each}
 					</tr>
