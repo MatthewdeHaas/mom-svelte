@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE \"order\"\n        SET active = $2\n        WHERE id = ANY($1::uuid[]) AND active <> $2\n        RETURNING id AS \"id!: Uuid\"\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!: Uuid",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "4e9e903877c1a9a7b28bf10248eddeae772f54b814e3d5900c1f8bfdb2d23f06"
+}

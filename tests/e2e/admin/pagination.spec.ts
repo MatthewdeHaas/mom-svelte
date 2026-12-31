@@ -43,12 +43,13 @@ test.describe('Pagination', () => {
       await adminPage.goto('/admin/orders');
       await adminPage.waitForLoadState('networkidle');
 
-      // Change a filter — the sidebar status dropdown
-      const statusSelect = adminPage.locator('.sidebar select').first();
-      await statusSelect.selectOption('pending');
+      // Change a filter — open the sidebar Status multi-select and tick Pending
+      const statusGroup = adminPage.locator('aside.sidebar details.multi').first();
+      await statusGroup.locator('summary').click();
+      await statusGroup.locator('label.check-row', { hasText: 'Pending' }).locator('input').check();
 
-      // URL should have status=pending and no page param (reset to 1)
-      await expect(adminPage).toHaveURL(/status=pending/, { timeout: 10000 });
+      // URL should have statuses=pending and no page param (reset to 1)
+      await expect(adminPage).toHaveURL(/statuses=pending/, { timeout: 10000 });
       await expect(adminPage).not.toHaveURL(/page=2/);
     });
 

@@ -1361,3 +1361,393 @@ async fn set_status_is_forbidden_for_clients(pool: PgPool) {
     let res = req.send().await.expect("POST client");
     assert_eq!(res.status(), StatusCode::FORBIDDEN);
 }
+
+// ---------------------------------------------------------------------------
+// Filters added for the orders page: shipment range, multi-select CSV
+// filters, free-text search, and soft delete (`active`).
+// ---------------------------------------------------------------------------
+
+/// POST with client HMAC headers scoped to `company_id`.
+async fn post_client(
+    server: &TestServer,
+    user_id: &str,
+    company_id: Uuid,
+    path: &str,
+    body: &Value,
+) -> reqwest::Response {
+    let mut req = Client::new()
+        .post(format!("{}{}", server.base_url, path))
+        .json(body);
+    for (k, v) in signed_headers(user_id, "client", &company_id.to_string()) {
+        req = req.header(k, v);
+    }
+    req.send().await.expect("POST client")
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn shipment_date_range_filters_rows(pool: PgPool) {
+    let cid = seed_company(&pool, "ship-range").await;
+    let mut early = default_insert(cid);
+    early.serving_date = NaiveDate::from_ymd_opt(2025, 7, 15).unwrap();
+    early.shipment_date = NaiveDate::from_ymd_opt(2025, 6, 10).unwrap();
+    let early = orders::create(&pool, early).await.expect("early");
+    let mut late = default_insert(cid);
+    late.serving_date = NaiveDate::from_ymd_opt(2025, 7, 15).unwrap();
+    late.shipment_date = NaiveDate::from_ymd_opt(2025, 7, 1).unwrap();
+    let late = orders::create(&pool, late).await.expect("late");
+
+    let user = seed_user(&pool).await;
+    let server = spawn_server(pool).await;
+
+    let rows: Vec<OrderSummaryRow> = decode_ok(
+        get_admin(
+            &server,
+            &user.id,
+            "/api/orders?shipment_date_from=2025-06-01&shipment_date_to=2025-06-30",
+        )
+        .await,
+    )
+    .await;
+    let ids: Vec<Uuid> = rows.iter().map(|r| r.id).collect();
+    assert!(ids.contains(&early.id));
+    assert!(!ids.contains(&late.id));
+
+    server.stop().await;
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn statuses_csv_matches_any_listed_status(pool: PgPool) {
+    let cid = seed_company(&pool, "csv-status").await;
+    let mut p = default_insert(cid);
+    p.status = Some("pending".into());
+    let pending = orders::create(&pool, p).await.expect("p");
+    let mut c = default_insert(cid);
+    c.status = Some("confirmed".into());
+    let confirmed = orders::create(&pool, c).await.expect("c");
+    let mut f = default_insert(cid);
+    f.status = Some("fulfilled".into());
+    let fulfilled = orders::create(&pool, f).await.expect("f");
+
+    let user = seed_user(&pool).await;
+    let server = spawn_server(pool).await;
+
+    let rows: Vec<OrderSummaryRow> =
+        decode_ok(get_admin(&server, &user.id, "/api/orders?statuses=pending,confirmed").await)
+            .await;
+    let ids: Vec<Uuid> = rows.iter().map(|r| r.id).collect();
+    assert_eq!(ids.len(), 2);
+    assert!(ids.contains(&pending.id));
+    assert!(ids.contains(&confirmed.id));
+    assert!(!ids.contains(&fulfilled.id));
+
+    // Blank CSV is "no filter", not "match nothing".
+    let all: Vec<OrderSummaryRow> =
+        decode_ok(get_admin(&server, &user.id, "/api/orders?statuses=").await).await;
+    assert_eq!(all.len(), 3);
+
+    server.stop().await;
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn company_ids_and_order_sources_csv_filter(pool: PgPool) {
+    let c1 = seed_company(&pool, "csv-co-1").await;
+    let c2 = seed_company(&pool, "csv-co-2").await;
+    let c3 = seed_company(&pool, "csv-co-3").await;
+    let o1 = orders::create(&pool, default_insert(c1)).await.expect("o1");
+    let o2 = orders::create(&pool, default_insert(c2)).await.expect("o2");
+    let mut portal = default_insert(c3);
+    portal.order_source = "client_portal".into();
+    let o3 = orders::create(&pool, portal).await.expect("o3");
+
+    let user = seed_user(&pool).await;
+    let server = spawn_server(pool).await;
+
+    let rows: Vec<OrderSummaryRow> = decode_ok(
+        get_admin(
+            &server,
+            &user.id,
+            &format!("/api/orders?company_ids={c1},{c2}"),
+        )
+        .await,
+    )
+    .await;
+    let ids: Vec<Uuid> = rows.iter().map(|r| r.id).collect();
+    assert_eq!(ids.len(), 2);
+    assert!(ids.contains(&o1.id) && ids.contains(&o2.id));
+
+    let rows: Vec<OrderSummaryRow> = decode_ok(
+        get_admin(
+            &server,
+            &user.id,
+            "/api/orders?order_sources=client_portal,excel_import",
+        )
+        .await,
+    )
+    .await;
+    let ids: Vec<Uuid> = rows.iter().map(|r| r.id).collect();
+    assert_eq!(ids, vec![o3.id]);
+
+    server.stop().await;
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn q_matches_company_recipe_and_client_literally(pool: PgPool) {
+    let acme = seed_company(&pool, "Acme Foods").await;
+    let other = seed_company(&pool, "Other Co").await;
+    let recipe = seed_recipe(&pool, "Lentil Soup").await;
+
+    let mut by_company = default_insert(acme);
+    by_company.recipe_id = None;
+    let by_company = orders::create(&pool, by_company).await.expect("company");
+
+    let mut by_recipe = default_insert(other);
+    by_recipe.recipe_id = Some(recipe);
+    let by_recipe = orders::create(&pool, by_recipe).await.expect("recipe");
+
+    let mut by_client = default_insert(other);
+    by_client.client = Some("Jane Doe".into());
+    let by_client = orders::create(&pool, by_client).await.expect("client");
+
+    let user = seed_user(&pool).await;
+    let server = spawn_server(pool).await;
+
+    let ids_for = |rows: Vec<OrderSummaryRow>| rows.into_iter().map(|r| r.id).collect::<Vec<_>>();
+
+    let rows: Vec<OrderSummaryRow> =
+        decode_ok(get_admin(&server, &user.id, "/api/orders?q=acme").await).await;
+    assert_eq!(ids_for(rows), vec![by_company.id]);
+
+    let rows: Vec<OrderSummaryRow> =
+        decode_ok(get_admin(&server, &user.id, "/api/orders?q=lentil").await).await;
+    assert_eq!(ids_for(rows), vec![by_recipe.id]);
+
+    let rows: Vec<OrderSummaryRow> =
+        decode_ok(get_admin(&server, &user.id, "/api/orders?q=jane%20doe").await).await;
+    assert_eq!(ids_for(rows), vec![by_client.id]);
+
+    // LIKE wildcards are escaped: a bare `%` must not match everything.
+    let rows: Vec<OrderSummaryRow> =
+        decode_ok(get_admin(&server, &user.id, "/api/orders?q=%25").await).await;
+    assert!(rows.is_empty());
+
+    server.stop().await;
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn deactivated_orders_hidden_unless_requested(pool: PgPool) {
+    let cid = seed_company(&pool, "soft-del").await;
+    let live = orders::create(&pool, default_insert(cid))
+        .await
+        .expect("live");
+    let gone = orders::create(&pool, default_insert(cid))
+        .await
+        .expect("gone");
+    orders::set_active_batch(&pool, &[gone.id], false)
+        .await
+        .expect("deactivate");
+
+    let user = seed_user(&pool).await;
+    let server = spawn_server(pool).await;
+
+    let rows: Vec<OrderSummaryRow> =
+        decode_ok(get_admin(&server, &user.id, "/api/orders").await).await;
+    let ids: Vec<Uuid> = rows.iter().map(|r| r.id).collect();
+    assert_eq!(ids, vec![live.id]);
+
+    let rows: Vec<OrderSummaryRow> =
+        decode_ok(get_admin(&server, &user.id, "/api/orders?include_inactive=true").await).await;
+    let mut ids: Vec<Uuid> = rows.iter().map(|r| r.id).collect();
+    ids.sort();
+    let mut expected = vec![live.id, gone.id];
+    expected.sort();
+    assert_eq!(ids, expected);
+    let gone_row = rows.iter().find(|r| r.id == gone.id).expect("gone row");
+    assert!(!gone_row.active);
+
+    server.stop().await;
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn clients_never_see_deactivated_orders(pool: PgPool) {
+    let cid = seed_company(&pool, "client-inactive").await;
+    let gone = orders::create(&pool, default_insert(cid))
+        .await
+        .expect("gone");
+    orders::set_active_batch(&pool, &[gone.id], false)
+        .await
+        .expect("deactivate");
+
+    let user = seed_user(&pool).await;
+    let server = spawn_server(pool).await;
+
+    let rows: Vec<OrderSummaryRow> =
+        decode_ok(get_client(&server, &user.id, cid, "/api/orders?include_inactive=true").await)
+            .await;
+    assert!(rows.is_empty());
+
+    server.stop().await;
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn counts_exclude_deactivated_orders(pool: PgPool) {
+    let cid = seed_company(&pool, "count-inactive").await;
+    let gone = orders::create(&pool, default_insert(cid))
+        .await
+        .expect("gone");
+    orders::create(&pool, default_insert(cid))
+        .await
+        .expect("live");
+    orders::set_active_batch(&pool, &[gone.id], false)
+        .await
+        .expect("deactivate");
+
+    let counts = orders::counts_by_status(&pool, None, None)
+        .await
+        .expect("counts");
+    assert_eq!(counts.pending, 1);
+
+    let user = seed_user(&pool).await;
+    let server = spawn_server(pool).await;
+    let body: Value = decode_ok(get_admin(&server, &user.id, "/api/orders/counts").await).await;
+    assert_eq!(body["pending"], 1);
+    server.stop().await;
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn batch_active_deactivates_then_restores(pool: PgPool) {
+    let cid = seed_company(&pool, "batch-active").await;
+    let o = orders::create(&pool, default_insert(cid)).await.expect("o");
+
+    let user = seed_user(&pool).await;
+    let server = spawn_server(pool).await;
+
+    let res = post_admin(
+        &server,
+        &user.id,
+        "/api/orders/batch/active",
+        &json!({ "ids": [o.id], "active": false }),
+    )
+    .await;
+    let changed: Vec<Uuid> = decode_ok(res).await;
+    assert_eq!(changed, vec![o.id]);
+
+    // Already inactive → nothing changes, nothing returned.
+    let res = post_admin(
+        &server,
+        &user.id,
+        "/api/orders/batch/active",
+        &json!({ "ids": [o.id], "active": false }),
+    )
+    .await;
+    let changed: Vec<Uuid> = decode_ok(res).await;
+    assert!(changed.is_empty());
+
+    let res = post_admin(
+        &server,
+        &user.id,
+        "/api/orders/batch/active",
+        &json!({ "ids": [o.id], "active": true }),
+    )
+    .await;
+    let changed: Vec<Uuid> = decode_ok(res).await;
+    assert_eq!(changed, vec![o.id]);
+
+    let rows: Vec<OrderSummaryRow> =
+        decode_ok(get_admin(&server, &user.id, "/api/orders").await).await;
+    assert_eq!(rows.len(), 1);
+
+    server.stop().await;
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn batch_active_is_forbidden_for_clients(pool: PgPool) {
+    let cid = seed_company(&pool, "batch-active-client").await;
+    let o = orders::create(&pool, default_insert(cid)).await.expect("o");
+
+    let user = seed_user(&pool).await;
+    let server = spawn_server(pool).await;
+
+    let res = post_client(
+        &server,
+        &user.id,
+        cid,
+        "/api/orders/batch/active",
+        &json!({ "ids": [o.id], "active": false }),
+    )
+    .await;
+    assert_eq!(res.status(), StatusCode::FORBIDDEN);
+
+    server.stop().await;
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn batch_status_skips_deactivated_orders(pool: PgPool) {
+    let cid = seed_company(&pool, "batch-skip").await;
+    let o = orders::create(&pool, default_insert(cid)).await.expect("o");
+    orders::set_active_batch(&pool, &[o.id], false)
+        .await
+        .expect("deactivate");
+
+    let user = seed_user(&pool).await;
+    let server = spawn_server(pool).await;
+
+    let res = post_admin(
+        &server,
+        &user.id,
+        "/api/orders/batch/status",
+        &json!({ "ids": [o.id], "status": "confirmed" }),
+    )
+    .await;
+    let rows: Vec<OrderRow> = decode_ok(res).await;
+    assert!(rows.is_empty());
+
+    server.stop().await;
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn paginated_accepts_boolean_query_flags(pool: PgPool) {
+    // Regression: the paginated endpoint flattens the filter struct, so
+    // `frozen`/`chilled`/`include_inactive` arrive as strings and used to 500.
+    let cid = seed_company(&pool, "paged-bools").await;
+    let mut frozen = default_insert(cid);
+    frozen.frozen = Some(true);
+    let frozen = orders::create(&pool, frozen).await.expect("frozen");
+    let gone = orders::create(&pool, default_insert(cid))
+        .await
+        .expect("gone");
+    orders::set_active_batch(&pool, &[gone.id], false)
+        .await
+        .expect("deactivate");
+
+    let user = seed_user(&pool).await;
+    let server = spawn_server(pool).await;
+
+    let page: Paginated<OrderSummaryRow> =
+        decode_ok(get_admin(&server, &user.id, "/api/orders/paginated?frozen=true").await).await;
+    let ids: Vec<Uuid> = page.data.iter().map(|r| r.id).collect();
+    assert_eq!(ids, vec![frozen.id]);
+
+    let page: Paginated<OrderSummaryRow> = decode_ok(
+        get_admin(
+            &server,
+            &user.id,
+            "/api/orders/paginated?include_inactive=true",
+        )
+        .await,
+    )
+    .await;
+    assert_eq!(page.total, 2);
+
+    let page: Paginated<OrderSummaryRow> = decode_ok(
+        get_admin(
+            &server,
+            &user.id,
+            "/api/orders/paginated?include_inactive=false",
+        )
+        .await,
+    )
+    .await;
+    assert_eq!(page.total, 1);
+
+    server.stop().await;
+}

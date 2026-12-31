@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT\n            o.id                 AS \"id!: Uuid\",\n            o.company_id         AS \"company_id!: Uuid\",\n            o.recipe_id          AS \"recipe_id?: Uuid\",\n            o.created_by         AS \"created_by?\",\n            o.order_source       AS \"order_source!\",\n            o.status             AS \"status!\",\n            o.meal_category      AS \"meal_category?\",\n            o.amount::float8     AS \"amount!: f64\",\n            o.portion_size::float8 AS \"portion_size?: f64\",\n            o.day                AS \"day?: i32\",\n            o.serving_date       AS \"serving_date!: NaiveDate\",\n            o.shipment_date      AS \"shipment_date!: NaiveDate\",\n            o.frozen             AS \"frozen!\",\n            o.chilled            AS \"chilled!\",\n            o.recurring          AS \"recurring!\",\n            o.client             AS \"client?\",\n            o.created_at         AS \"created_at!: DateTime<Utc>\",\n            c.name               AS \"company_name!\",\n            c.contact_email      AS \"company_contact_email?\",\n            c.phone              AS \"company_phone?\",\n            c.shipping_address   AS \"company_shipping_address?\",\n            c.active             AS \"company_active!\",\n            c.created_at         AS \"company_created_at!: DateTime<Utc>\",\n            r.name               AS \"recipe_name?\",\n            r.active             AS \"recipe_active?\",\n            r.created_at         AS \"recipe_created_at?: DateTime<Utc>\",\n            r.price_per_meal::float8 AS \"recipe_price_per_meal?: f64\",\n            u.email              AS \"created_by_email?\"\n        FROM \"order\" o\n        JOIN company c ON c.id = o.company_id\n        LEFT JOIN recipe r ON r.id = o.recipe_id\n        LEFT JOIN \"user\" u ON u.id = o.created_by\n        WHERE o.id = $1\n        ",
+  "query": "\n        SELECT\n            o.id                 AS \"id!: Uuid\",\n            o.company_id         AS \"company_id!: Uuid\",\n            o.recipe_id          AS \"recipe_id?: Uuid\",\n            o.created_by         AS \"created_by?\",\n            o.order_source       AS \"order_source!\",\n            o.status             AS \"status!\",\n            o.meal_category      AS \"meal_category?\",\n            o.amount::float8     AS \"amount!: f64\",\n            o.portion_size::float8 AS \"portion_size?: f64\",\n            o.day                AS \"day?: i32\",\n            o.serving_date       AS \"serving_date!: NaiveDate\",\n            o.shipment_date      AS \"shipment_date!: NaiveDate\",\n            o.frozen             AS \"frozen!\",\n            o.chilled            AS \"chilled!\",\n            o.recurring          AS \"recurring!\",\n            o.client             AS \"client?\",\n            o.created_at         AS \"created_at!: DateTime<Utc>\",\n            o.active             AS \"active!\",\n            c.name               AS \"company_name!\",\n            c.contact_email      AS \"company_contact_email?\",\n            c.phone              AS \"company_phone?\",\n            c.shipping_address   AS \"company_shipping_address?\",\n            c.active             AS \"company_active!\",\n            c.created_at         AS \"company_created_at!: DateTime<Utc>\",\n            r.name               AS \"recipe_name?\",\n            r.active             AS \"recipe_active?\",\n            r.created_at         AS \"recipe_created_at?: DateTime<Utc>\",\n            r.price_per_meal::float8 AS \"recipe_price_per_meal?: f64\",\n            u.email              AS \"created_by_email?\"\n        FROM \"order\" o\n        JOIN company c ON c.id = o.company_id\n        LEFT JOIN recipe r ON r.id = o.recipe_id\n        LEFT JOIN \"user\" u ON u.id = o.created_by\n        WHERE o.id = $1\n        ",
   "describe": {
     "columns": [
       {
@@ -90,56 +90,61 @@
       },
       {
         "ordinal": 17,
+        "name": "active!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 18,
         "name": "company_name!",
         "type_info": "Text"
       },
       {
-        "ordinal": 18,
+        "ordinal": 19,
         "name": "company_contact_email?",
         "type_info": "Text"
       },
       {
-        "ordinal": 19,
+        "ordinal": 20,
         "name": "company_phone?",
         "type_info": "Text"
       },
       {
-        "ordinal": 20,
+        "ordinal": 21,
         "name": "company_shipping_address?",
         "type_info": "Text"
       },
       {
-        "ordinal": 21,
+        "ordinal": 22,
         "name": "company_active!",
         "type_info": "Bool"
       },
       {
-        "ordinal": 22,
+        "ordinal": 23,
         "name": "company_created_at!: DateTime<Utc>",
         "type_info": "Timestamptz"
       },
       {
-        "ordinal": 23,
+        "ordinal": 24,
         "name": "recipe_name?",
         "type_info": "Text"
       },
       {
-        "ordinal": 24,
+        "ordinal": 25,
         "name": "recipe_active?",
         "type_info": "Bool"
       },
       {
-        "ordinal": 25,
+        "ordinal": 26,
         "name": "recipe_created_at?: DateTime<Utc>",
         "type_info": "Timestamptz"
       },
       {
-        "ordinal": 26,
+        "ordinal": 27,
         "name": "recipe_price_per_meal?: f64",
         "type_info": "Float8"
       },
       {
-        "ordinal": 27,
+        "ordinal": 28,
         "name": "created_by_email?",
         "type_info": "Text"
       }
@@ -168,6 +173,7 @@
       true,
       false,
       false,
+      false,
       true,
       true,
       true,
@@ -180,5 +186,5 @@
       false
     ]
   },
-  "hash": "7ca7e0b1514b8a9fdcf97975569281d8c4502250521b5437e58384e2a3b85050"
+  "hash": "f696423fd2c7bcd765af0a3d1090addb10274a0d9c11183ed753a9afe15cbd10"
 }

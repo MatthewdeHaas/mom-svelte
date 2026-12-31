@@ -67,6 +67,7 @@ pub fn router(state: AppState) -> Router {
         .route("/orders/paginated", get(orders::list_paginated))
         .route("/orders/counts", get(orders::counts))
         .route("/orders/batch/status", post(orders::set_status_batch))
+        .route("/orders/batch/active", post(orders::set_active_batch))
         .route("/orders/:id", get(orders::get_by_id).patch(orders::update))
         .route("/orders/:id/confirm", post(orders::confirm))
         .route("/orders/:id/fulfill", post(orders::fulfill))

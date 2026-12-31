@@ -8,7 +8,11 @@ test.describe('Orders week picker', () => {
     adminPage,
   }) => {
     await adminPage.goto('/admin/orders');
-    await adminPage.getByRole('button', { name: 'Next week' }).first().click();
+    // Scope to the Serving date section: Shipment date sits above/below it in the sidebar.
+    const serving = adminPage
+      .locator('aside.sidebar .filter-group')
+      .filter({ has: adminPage.locator('.filter-label', { hasText: 'Serving date' }) });
+    await serving.getByRole('button', { name: 'Next week' }).click();
 
     await expect(adminPage).toHaveURL(/serving_from=\d{4}-\d{2}-\d{2}/);
     const params = new URL(adminPage.url()).searchParams;
@@ -18,7 +22,7 @@ test.describe('Orders week picker', () => {
     expect(from.getUTCDay(), 'week starts on Monday').toBe(1);
     expect((to.getTime() - from.getTime()) / 86_400_000, 'week spans 7 days').toBe(6);
 
-    await adminPage.getByRole('button', { name: 'Clear', exact: true }).first().click();
+    await serving.getByRole('button', { name: 'Clear', exact: true }).click();
     await expect(adminPage).not.toHaveURL(/serving_from/);
   });
 });

@@ -4,4 +4,4 @@
  * List-view row — adds the pre-joined `company_name` and nullable
  * `recipe_name` to avoid an N+1 in the typical table page.
  */
-export type OrderSummary = { id: string, company_id: string, recipe_id: string | null, created_by: string | null, order_source: string, status: string, meal_category: string | null, amount: number, portion_size: number | null, day: number | null, serving_date: string, shipment_date: string, frozen: boolean, chilled: boolean, recurring: boolean, client: string | null, created_at: string, company_name: string, recipe_name: string | null, };
+export type OrderSummary = { id: string, company_id: string, recipe_id: string | null, created_by: string | null, order_source: string, status: string, meal_category: string | null, amount: number, portion_size: number | null, day: number | null, serving_date: string, shipment_date: string, frozen: boolean, chilled: boolean, recurring: boolean, client: string | null, created_at: string, active: boolean, company_name: string, recipe_name: string | null, };
