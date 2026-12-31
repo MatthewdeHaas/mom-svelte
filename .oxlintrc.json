@@ -1,0 +1,26 @@
+{
+	"$schema": "./node_modules/oxlint/configuration_schema.json",
+	"plugins": ["typescript", "eslint"],
+	"categories": {
+		"correctness": "error"
+	},
+	"rules": {
+		"no-undef": "off",
+		"no-unused-vars": "error",
+		"no-empty-pattern": "error",
+		"no-irregular-whitespace": "error",
+		"no-import-assign": "error",
+		"typescript/no-explicit-any": "error",
+		"typescript/ban-ts-comment": "error"
+	},
+	"ignorePatterns": [
+		"admin-operations-rust/",
+		"node_modules/",
+		".svelte-kit/",
+		"build/",
+		"coverage/",
+		"playwright-report/",
+		"test-results/",
+		"src/lib/generated/"
+	]
+}

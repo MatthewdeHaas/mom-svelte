@@ -160,7 +160,7 @@
           src = webSrc;
           pnpm = pkgs.pnpm_10;
           fetcherVersion = 5;
-          hash = "sha256-9HPhOtcW0LoxaqvgEI47IIGLnJviMKU22S/jKaLeZeE=";
+          hash = "sha256-hDTLLkWFpIxXoZWBuexA8tx5BF0kVvwHmdJrdUu1VM8=";
         };
 
         web = pkgs.stdenv.mkDerivation {

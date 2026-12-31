@@ -93,8 +93,7 @@
 					name="shipping_address"
 					rows="3"
 					placeholder="123 Main St&#10;Vancouver, BC"
-					>{form?.values?.shipping_address ?? ''}</textarea
-				>
+					>{form?.values?.shipping_address ?? ''}</textarea>
 			</div>
 		</div>
 

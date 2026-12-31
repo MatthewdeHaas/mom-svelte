@@ -10,7 +10,9 @@
 	);
 </script>
 
-<svelte:head><title>{page.status} · Meals on the Move</title></svelte:head>
+<svelte:head>
+	<title>{page.status} · Meals on the Move</title>
+</svelte:head>
 
 <main class="error-page">
 	<p class="status">{page.status}</p>

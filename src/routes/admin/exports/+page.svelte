@@ -231,13 +231,17 @@
 					<button
 						class="mode-tab"
 						class:active={modes[i] === 'week'}
-						onclick={() => setMode(i, 'week')}>Week</button
+						onclick={() => setMode(i, 'week')}
 					>
+						Week
+					</button>
 					<button
 						class="mode-tab"
 						class:active={modes[i] === 'day'}
-						onclick={() => setMode(i, 'day')}>Day</button
+						onclick={() => setMode(i, 'day')}
 					>
+						Day
+					</button>
 				</div>
 
 				<!-- Shortcuts -->
@@ -245,13 +249,17 @@
 					<button
 						class="shortcut-btn"
 						class:active={modes[i] === 'week' && isThisWeek}
-						onclick={() => jumpThisWeek(i)}>This week</button
+						onclick={() => jumpThisWeek(i)}
 					>
+						This week
+					</button>
 					<button
 						class="shortcut-btn"
 						class:active={modes[i] === 'day' && isToday}
-						onclick={() => jumpToday(i)}>Today</button
+						onclick={() => jumpToday(i)}
 					>
+						Today
+					</button>
 				</div>
 
 				<!-- Picker: arrows + clickable label -->

@@ -81,8 +81,10 @@
 			viewBox="0 0 24 24"
 			fill="none"
 			stroke="currentColor"
-			stroke-width="2.5"><path d="M20 6 9 17l-5-5" /></svg
+			stroke-width="2.5"
 		>
+			<path d="M20 6 9 17l-5-5" />
+		</svg>
 		Name updated
 	</div>
 {/if}
@@ -94,8 +96,10 @@
 			viewBox="0 0 24 24"
 			fill="none"
 			stroke="currentColor"
-			stroke-width="2.5"><path d="M20 6 9 17l-5-5" /></svg
+			stroke-width="2.5"
 		>
+			<path d="M20 6 9 17l-5-5" />
+		</svg>
 		Recipe reactivated
 	</div>
 {/if}
@@ -107,8 +111,10 @@
 			viewBox="0 0 24 24"
 			fill="none"
 			stroke="currentColor"
-			stroke-width="2.5"><path d="M20 6 9 17l-5-5" /></svg
+			stroke-width="2.5"
 		>
+			<path d="M20 6 9 17l-5-5" />
+		</svg>
 		Recipe deactivated
 	</div>
 {/if}
@@ -124,10 +130,11 @@
 			stroke="currentColor"
 			stroke-width="2"
 		>
-			<circle cx="12" cy="12" r="10" /><path d="M12 8v4m0 4h.01" />
+			<circle cx="12" cy="12" r="10" />
+			<path d="M12 8v4m0 4h.01" />
 		</svg>
-		This recipe is inactive and will not appear in menus or new orders. All historical orders referencing
-		it are preserved and remain fully accessible.
+		This recipe is inactive and will not appear in menus or new orders. All historical orders
+		referencing it are preserved and remain fully accessible.
 	</div>
 {/if}
 
@@ -145,15 +152,18 @@
 					name="name"
 					type="text"
 					class:error={form?.action === 'updateName' && form?.errors?.name}
-					value={form?.action === 'updateName'
-						? (form?.values?.name ?? data.recipe.name)
-						: data.recipe.name}
+					value={
+						form?.action === 'updateName'
+							? (form?.values?.name ?? data.recipe.name)
+							: data.recipe.name
+					}
 					disabled={!data.recipe.active}
 					required
 				/>
 				{#if data.recipe.active}
-					<button type="submit" class="btn btn-primary btn-sm" style="margin-top: 1px;">Save</button
-					>
+					<button type="submit" class="btn btn-primary btn-sm" style="margin-top: 1px;">
+						Save
+					</button>
 				{/if}
 			</div>
 			{#if form?.action === 'updateName' && form?.errors?.name}
@@ -166,9 +176,9 @@
 			class="card-footer"
 			style="display: flex; align-items: center; justify-content: space-between;"
 		>
-			<span style="font-size: 12.5px; color: var(--motm-text-muted);"
-				>Inactive recipes cannot be edited</span
-			>
+			<span style="font-size: 12.5px; color: var(--motm-text-muted);">
+				Inactive recipes cannot be edited
+			</span>
 			<form method="POST" action="?/reactivate" use:enhance>
 				<button type="submit" class="btn btn-primary btn-sm">Reactivate recipe</button>
 			</form>
@@ -194,14 +204,17 @@
 					step="0.01"
 					placeholder="e.g. 12.00"
 					class:error={form?.action === 'updatePrice' && form?.errors?.price_per_meal}
-					value={form?.action === 'updatePrice'
-						? (form?.values?.price_per_meal ?? data.recipe.price_per_meal ?? '')
-						: (data.recipe.price_per_meal ?? '')}
+					value={
+						form?.action === 'updatePrice'
+							? (form?.values?.price_per_meal ?? data.recipe.price_per_meal ?? '')
+							: (data.recipe.price_per_meal ?? '')
+					}
 					disabled={!data.recipe.active}
 				/>
 				{#if data.recipe.active}
-					<button type="submit" class="btn btn-primary btn-sm" style="margin-top: 1px;">Save</button
-					>
+					<button type="submit" class="btn btn-primary btn-sm" style="margin-top: 1px;">
+						Save
+					</button>
 				{/if}
 			</div>
 			{#if form?.action === 'updatePrice' && form?.errors?.price_per_meal}
@@ -321,7 +334,11 @@
 						</button>
 					</td>
 				</tr>
-			{:else if data.recipe.active && data.availableIngredients.length === 0 && (data.recipe.ingredients?.length ?? 0) > 0}
+			{:else if
+				data.recipe.active &&
+				data.availableIngredients.length === 0 &&
+				(data.recipe.ingredients?.length ?? 0) > 0
+			}
 				<tr>
 					<td
 						colspan="4"
