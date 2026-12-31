@@ -1,7 +1,7 @@
 // Validation for the admin manual-order form.
 
 import { describe, it, expect } from 'vitest';
-import { ManualOrderSchema, MAX_ORDER_QUANTITY } from '$lib/server/schemas/manual-order';
+import { ManualOrderSchema } from '$lib/server/schemas/manual-order';
 
 const COMPANY = '11111111-1111-4111-8111-111111111111';
 const RECIPE = '22222222-2222-4222-8222-222222222222';
@@ -19,7 +19,6 @@ function base(overrides: Record<string, string> = {}) {
     client: '',
     storage: 'ambient',
     status: 'pending',
-    quantity: '1',
     ...overrides,
   };
 }
@@ -37,7 +36,6 @@ describe('ManualOrderSchema', () => {
     const r = ManualOrderSchema.safeParse(base());
     expect(r.success).toBe(true);
     if (!r.success) return;
-    expect(r.data.quantity).toBe(1);
     expect(r.data.status).toBe('pending');
     expect(r.data.portion_size).toBeNull();
     expect(r.data.day).toBeNull();
@@ -72,20 +70,8 @@ describe('ManualOrderSchema', () => {
     expect(fieldErrors(base({ amount: 'lots' })).amount).toBeDefined();
   });
 
-  it('treats a blank quantity as one order', () => {
-    expect(ManualOrderSchema.parse(base({ quantity: '' })).quantity).toBe(1);
-  });
-
-  it('accepts quantities up to the cap and rejects beyond it', () => {
-    expect(ManualOrderSchema.parse(base({ quantity: String(MAX_ORDER_QUANTITY) })).quantity).toBe(
-      MAX_ORDER_QUANTITY,
-    );
-    expect(fieldErrors(base({ quantity: String(MAX_ORDER_QUANTITY + 1) })).quantity).toBeDefined();
-  });
-
-  it('rejects fractional and zero quantities', () => {
-    expect(fieldErrors(base({ quantity: '2.5' })).quantity).toBeDefined();
-    expect(fieldErrors(base({ quantity: '0' })).quantity).toBeDefined();
+  it('leaves portion size empty when blank, rather than defaulting it to 1', () => {
+    expect(ManualOrderSchema.parse(base({ portion_size: '' })).portion_size).toBeNull();
   });
 
   it('restricts day to 1..7 and portion size to positive values', () => {
