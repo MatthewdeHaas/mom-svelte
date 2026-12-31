@@ -13,7 +13,7 @@
 # Production, through the Railway CLI (it injects the Postgres service's vars):
 #   railway run --service Postgres -- ./scripts/bootstrap-owner.sh owner@example.com
 #
-# Needs DATABASE_URL or DATABASE_PUBLIC_URL, plus psql and cargo on PATH
+# Needs DATABASE_PUBLIC_URL (not the internal DATABASE_URL), plus psql and cargo on PATH
 # (run inside `nix develop`).
 set -euo pipefail
 
@@ -40,8 +40,17 @@ if [ -n "$FROM" ]; then
   plausible "$FROM" || die "not a plausible email: $FROM"
 fi
 
-DB="${DATABASE_URL:-${DATABASE_PUBLIC_URL:-}}"
-[ -n "$DB" ] || die "set DATABASE_URL or DATABASE_PUBLIC_URL (e.g. railway run --service Postgres -- $0 ...)"
+# Prefer the public URL. Railway's DATABASE_URL points at an internal host
+# (*.railway.internal) that only resolves inside Railway, so it fails here.
+DB="${DATABASE_PUBLIC_URL:-${DATABASE_URL:-}}"
+[ -n "$DB" ] || die "set DATABASE_PUBLIC_URL (e.g. railway run --service Postgres -- $0 ...)"
+case "$DB" in
+  *.railway.internal*) die "that URL is internal to Railway and won't resolve from this machine. Use DATABASE_PUBLIC_URL." ;;
+esac
+
+# Check the connection before any prompt, so a failure doesn't make you retype the password.
+psql -X -tA -v ON_ERROR_STOP=1 "$DB" -c 'SELECT 1' >/dev/null 2>&1 \
+  || die "cannot connect to the database. Check DATABASE_PUBLIC_URL and that Postgres has public networking enabled."
 
 count_user() {
   psql -X -tA -v ON_ERROR_STOP=1 "$DB" -c "SELECT count(*) FROM \"user\" WHERE email = '$1'"
