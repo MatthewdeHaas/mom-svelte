@@ -110,7 +110,7 @@ export default defineConfig({
         POSTGRES_DB,
         BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET ?? 'e2e-test-secret',
         BETTER_AUTH_URL: BASE_URL,
-        ADMIN_EMAIL: process.env.ADMIN_EMAIL ?? 'admin@test.com',
+        OWNER_EMAIL: process.env.OWNER_EMAIL ?? 'admin@test.com',
         RESEND_API_KEY: process.env.RESEND_API_KEY ?? 're_placeholder',
         EMAIL_FROM: process.env.EMAIL_FROM ?? 'Test <test@test.com>',
         // Point SSR at the Rust service and share the HMAC secret.

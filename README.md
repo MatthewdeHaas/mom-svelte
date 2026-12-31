@@ -30,7 +30,7 @@ pnpm dev                    # in a second terminal; SvelteKit on :5173
 ```
 
 Open <http://localhost:5173/login> and sign in with `OWNER_EMAIL` and
-`ADMIN_INITIAL_PASSWORD`.
+`OWNER_INITIAL_PASSWORD`.
 
 Values `.env` needs for local development:
 
@@ -41,7 +41,7 @@ Values `.env` needs for local development:
 | `INTERNAL_AUTH_SECRET` | at least 32 bytes; the same value is read by both services |
 | `RUST_API_URL` | `http://localhost:8080` |
 | `OWNER_EMAIL` | the admin's email address |
-| `ADMIN_INITIAL_PASSWORD` | at least 10 characters |
+| `OWNER_INITIAL_PASSWORD` | at least 10 characters |
 | `POSTGRES_USER`, `POSTGRES_DB` | used by `pg-dev`; the example file uses `postgres` and `meals_dev` |
 
 `RESEND_API_KEY` and `EMAIL_FROM` are only needed to send email (magic links,
@@ -69,9 +69,9 @@ Three processes run during development:
 3. **Run migrations** with `api migrate`. The Rust API owns the schema, and
    the migrations are embedded in the binary. A fresh database gets every
    table here, so the later steps can rely on them.
-4. **Seed the admin** with `api seed-admin --reset-password`. This creates
+4. **Seed the owner** with `api seed-owner --reset-password`. This creates
    the user from `OWNER_EMAIL` and sets their password to
-   `ADMIN_INITIAL_PASSWORD`. Locally, the password always follows `.env`.
+   `OWNER_INITIAL_PASSWORD`. Locally, the password always follows `.env`.
 5. **Start the Rust API** in the background, on port 8080. Its log is
    `admin-operations-rust/.rust-api.log`.
 6. **Seed companies and recipes** from `data/` (`scripts/seed-data.sh`),
@@ -110,12 +110,12 @@ Local sign-in fails in a few predictable ways:
 
 - **"Invalid email or password"** — the password in the database doesn't
   match `.env`. Restart with `./scripts/up.sh`, which re-applies
-  `ADMIN_INITIAL_PASSWORD`.
+  `OWNER_INITIAL_PASSWORD`.
 - **429, "Too many login attempts"** — the login throttle allows 5 failed
   attempts per email in 15 minutes. The counter is in memory. Restarting
   `pnpm dev` clears it.
 - **"at least 10 characters"** — the seed refuses a shorter
-  `ADMIN_INITIAL_PASSWORD`. Choose a longer one.
+  `OWNER_INITIAL_PASSWORD`. Choose a longer one.
 - **Signed in, but the admin pages are missing** — the account's role isn't
   `admin`. Add the user on `/admin/team` as an existing admin, or check the
   `user` table.

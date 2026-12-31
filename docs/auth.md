@@ -25,7 +25,7 @@ handles passwords or sessions. It trusts the identity SvelteKit forwards.
 - No cleartext is stored anywhere. The generated password for new client
   users is shown once in the action result, then discarded.
 - Admin tools that set passwords go through Better Auth's hasher, not a
-  custom one. `api seed-admin` writes the same format from Rust, and tests
+  custom one. `api seed-owner` writes the same format from Rust, and tests
   cover that.
 
 ## Roles
@@ -43,7 +43,7 @@ wording.
 
 Three ways, one role change each:
 
-- **Bootstrap** — `api seed-admin` creates the users in `OWNER_EMAIL` on an
+- **Bootstrap** — `api seed-owner` creates the users in `OWNER_EMAIL` on an
   empty or new database. It does not run at container start. An existing
   password is never changed unless `--reset-password` is passed, and only
   `scripts/up.sh` passes it, for local development.

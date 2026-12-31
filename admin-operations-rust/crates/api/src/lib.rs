@@ -28,7 +28,7 @@ pub mod persons;
 pub mod query;
 pub mod recipe_imports;
 pub mod recipes;
-pub mod seed_admin;
+pub mod seed_owner;
 pub mod snapshot_seed;
 pub mod state;
 pub mod users;

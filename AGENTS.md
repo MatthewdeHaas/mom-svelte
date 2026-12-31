@@ -96,7 +96,7 @@ of each step.
   `InternalApiError(status, code, message)`.
 - **No SQL fallback:** `_rust-dispatch.ts` forwards every domain call. Don't
   add local SQL to SvelteKit. Auth tables are the exception.
-- **Passwords:** Better Auth hashes. `api seed-admin` writes the same format,
+- **Passwords:** Better Auth hashes. `api seed-owner` writes the same format,
   and its tests cover it. Don't add another hasher.
 - **Release and deploy:** CI on PRs, Release on `main` (docs skipped), Deploy
   after a successful Release. Deploy pins `:<sha>`. CI check names are
