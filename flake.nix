@@ -320,6 +320,7 @@
             cargo-nextest
             jq
             curl
+            railway
           ]);
 
         };

@@ -67,7 +67,10 @@ commit without touching the working tree (a temporary index plus
 - Database dumps go in `~/Backups/`, outside the repo.
 - The dev database is disposable. `echo yes | ./scripts/up.sh --fresh
   --no-follow` rebuilds it. Production data is never touched from a dev
-  session.
+  session, with one exception: `scripts/bootstrap-owner.sh`, which sets the
+  owner login through the Railway CLI. It sends only a scrypt hash, and only
+  to the owner row. Any other production write still needs the owner's
+  explicit approval.
 
 **Decisions.**
 - Explain what you found and what you propose before editing. Ask before any
