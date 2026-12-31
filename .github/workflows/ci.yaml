@@ -147,7 +147,7 @@ jobs:
   # Runs on every PR, with no path gate, so formatting and lint are checked
   # even for docs-only or config-only changes.
   lint:
-    name: Lint (prettier, eslint)
+    name: Lint (oxfmt, oxlint, eslint)
     runs-on: ubuntu-latest
 
     steps:

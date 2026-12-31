@@ -3,7 +3,6 @@
 	"useTabs": true,
 	"singleQuote": true,
 	"trailingComma": "none",
-	"sortPackageJson": false,
 	"printWidth": 100,
 	"sortTailwindcss": {
 		"stylesheet": "./src/routes/layout.css"
