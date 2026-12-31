@@ -353,7 +353,8 @@
 					stroke="currentColor"
 					stroke-width="2"
 				>
-					<circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" />
+					<circle cx="11" cy="11" r="8" />
+					<path d="m21 21-4.35-4.35" />
 				</svg>
 				<input
 					class="search-input"
@@ -367,7 +368,8 @@
 				{data.pagination.total}
 				{data.pagination.total === 1 ? 'order' : 'orders'}
 				{#if hasActiveFilters}
-					(filtered){/if}
+					(filtered)
+				{/if}
 			</span>
 			<button
 				type="button"
@@ -591,9 +593,9 @@
 								</td>
 								<td style="font-weight: 500;">{order.company_name}</td>
 								<td class="td-muted">{order.recipe_name}</td>
-								<td class="td-muted"
-									>{order.shipment_date ? formatDate(order.shipment_date) : '—'}</td
-								>
+								<td class="td-muted">
+									{order.shipment_date ? formatDate(order.shipment_date) : '—'}
+								</td>
 								<td class="td-muted">{formatDate(order.serving_date)}</td>
 								<td class="td-muted">{order.amount}</td>
 								<td>
@@ -639,8 +641,7 @@
 	<AlertDialog.Content>
 		<AlertDialog.Header>
 			<AlertDialog.Title>
-				Deactivate {selected.size}
-				{selected.size === 1 ? 'order' : 'orders'}?
+				Deactivate {selected.size} {selected.size === 1 ? 'order' : 'orders'}?
 			</AlertDialog.Title>
 			<AlertDialog.Description>
 				Deactivated orders are hidden from the orders list, status counts, exports and the client

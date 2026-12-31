@@ -132,8 +132,10 @@
 			viewBox="0 0 24 24"
 			fill="none"
 			stroke="currentColor"
-			stroke-width="2.5"><path d="M20 6 9 17l-5-5" /></svg
+			stroke-width="2.5"
 		>
+			<path d="M20 6 9 17l-5-5" />
+		</svg>
 		Details saved
 	</div>
 {/if}
@@ -145,8 +147,10 @@
 			viewBox="0 0 24 24"
 			fill="none"
 			stroke="currentColor"
-			stroke-width="2.5"><path d="M20 6 9 17l-5-5" /></svg
+			stroke-width="2.5"
 		>
+			<path d="M20 6 9 17l-5-5" />
+		</svg>
 		Menu reactivated
 	</div>
 {/if}
@@ -158,8 +162,10 @@
 			viewBox="0 0 24 24"
 			fill="none"
 			stroke="currentColor"
-			stroke-width="2.5"><path d="M20 6 9 17l-5-5" /></svg
+			stroke-width="2.5"
 		>
+			<path d="M20 6 9 17l-5-5" />
+		</svg>
 		Menu deactivated
 	</div>
 {/if}
@@ -178,9 +184,11 @@
 					name="name"
 					type="text"
 					class:error={form?.action === 'updateDetails' && form?.errors?.name}
-					value={form?.action === 'updateDetails'
-						? (form?.values?.name ?? data.menu.name)
-						: data.menu.name}
+					value={
+						form?.action === 'updateDetails'
+							? (form?.values?.name ?? data.menu.name)
+							: data.menu.name
+					}
 					disabled={!data.menu.is_active}
 					required
 				/>
@@ -190,39 +198,41 @@
 			</div>
 			<div class="field-row">
 				<div class="field">
-					<label for="start_date">
-						Start date <span class="label-optional">(optional)</span>
-					</label>
+					<label for="start_date">Start date <span class="label-optional">(optional)</span></label>
 					<input
 						id="start_date"
 						name="start_date"
 						type="date"
-						value={form?.action === 'updateDetails'
-							? (form?.values?.start_date ??
-								(data.menu.start_date
+						value={
+							form?.action === 'updateDetails'
+								? (form?.values?.start_date ??
+									(data.menu.start_date
+										? new Date(data.menu.start_date).toISOString().slice(0, 10)
+										: ''))
+								: data.menu.start_date
 									? new Date(data.menu.start_date).toISOString().slice(0, 10)
-									: ''))
-							: data.menu.start_date
-								? new Date(data.menu.start_date).toISOString().slice(0, 10)
-								: ''}
+									: ''
+						}
 						disabled={!data.menu.is_active}
 					/>
 				</div>
 				<div class="field">
-					<label for="end_date">
-						End date <span class="label-optional">(optional)</span>
-					</label>
+					<label for="end_date">End date <span class="label-optional">(optional)</span></label>
 					<input
 						id="end_date"
 						name="end_date"
 						type="date"
 						class:error={form?.action === 'updateDetails' && form?.errors?.end_date}
-						value={form?.action === 'updateDetails'
-							? (form?.values?.end_date ??
-								(data.menu.end_date ? new Date(data.menu.end_date).toISOString().slice(0, 10) : ''))
-							: data.menu.end_date
-								? new Date(data.menu.end_date).toISOString().slice(0, 10)
-								: ''}
+						value={
+							form?.action === 'updateDetails'
+								? (form?.values?.end_date ??
+									(data.menu.end_date
+										? new Date(data.menu.end_date).toISOString().slice(0, 10)
+										: ''))
+								: data.menu.end_date
+									? new Date(data.menu.end_date).toISOString().slice(0, 10)
+									: ''
+						}
 						disabled={!data.menu.is_active}
 					/>
 					{#if form?.action === 'updateDetails' && form?.errors?.end_date}
@@ -233,9 +243,9 @@
 		</div>
 		<div class="card-footer">
 			{#if data.menu.is_active}
-				<button type="submit" class="btn btn-primary btn-sm" style="width: auto;"
-					>Save details</button
-				>
+				<button type="submit" class="btn btn-primary btn-sm" style="width: auto;">
+					Save details
+				</button>
 			{/if}
 		</div>
 	</form>
@@ -244,13 +254,13 @@
 			class="card-footer"
 			style="display: flex; align-items: center; justify-content: space-between;"
 		>
-			<span style="font-size: 12.5px; color: var(--motm-text-muted);"
-				>Inactive menus cannot be edited</span
-			>
+			<span style="font-size: 12.5px; color: var(--motm-text-muted);">
+				Inactive menus cannot be edited
+			</span>
 			<form method="POST" action="?/reactivate" use:enhance>
-				<button type="submit" class="btn btn-ghost btn-sm" style="width: auto;"
-					>Reactivate menu</button
-				>
+				<button type="submit" class="btn btn-ghost btn-sm" style="width: auto;">
+					Reactivate menu
+				</button>
 			</form>
 		</div>
 	{/if}
@@ -300,7 +310,8 @@
 												day.label,
 												slot.recipe_id,
 												slot.recipe_name
-											)}
+											)
+										}
 										disabled={!data.menu.is_active}
 									>
 										<span class="cell-recipe-name">{slot.recipe_name}</span>
@@ -369,9 +380,7 @@
 			</p>
 			<p class="panel-title">Assign recipe</p>
 			{#if panelTarget.current_recipe_name}
-				<p class="panel-current">
-					Currently: <strong>{panelTarget.current_recipe_name}</strong>
-				</p>
+				<p class="panel-current">Currently: <strong>{panelTarget.current_recipe_name}</strong></p>
 			{:else}
 				<p class="panel-current">No recipe assigned</p>
 			{/if}
@@ -398,7 +407,8 @@
 					stroke="currentColor"
 					stroke-width="2"
 				>
-					<circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" />
+					<circle cx="11" cy="11" r="8" />
+					<path d="m21 21-4.35-4.35" />
 				</svg>
 				<input
 					class="search-input"
@@ -407,9 +417,7 @@
 					bind:value={recipeSearch}
 				/>
 			</div>
-			<p class="search-count">
-				{filteredRecipes.length} of {data.recipes.length} recipes
-			</p>
+			<p class="search-count">{filteredRecipes.length} of {data.recipes.length} recipes</p>
 		</div>
 
 		<div class="panel-list">

@@ -191,9 +191,11 @@
 							class:error={errors?.amount}
 							required
 						/>
-						{#if errors?.amount}<span class="field-error">{errors.amount}</span>{:else}<span
-								class="hint">Meals on this order</span
-							>{/if}
+						{#if errors?.amount}
+							<span class="field-error">{errors.amount}</span>
+						{:else}
+							<span class="hint">Meals on this order</span>
+						{/if}
 					</div>
 					<div class="field">
 						<label for="portion_size">Portion size</label>
@@ -206,8 +208,11 @@
 							placeholder="Not set"
 							class:error={errors?.portion_size}
 						/>
-						{#if errors?.portion_size}<span class="field-error">{errors.portion_size}</span
-							>{:else}<span class="hint">Blank = not set. Shopping list needs it.</span>{/if}
+						{#if errors?.portion_size}
+							<span class="field-error">{errors.portion_size}</span>
+						{:else}
+							<span class="hint">Blank = not set. Shopping list needs it.</span>
+						{/if}
 					</div>
 					<div class="field">
 						<label for="day">Day</label>
@@ -221,9 +226,11 @@
 							placeholder="1–7"
 							class:error={errors?.day}
 						/>
-						{#if errors?.day}<span class="field-error">{errors.day}</span>{:else}<span class="hint"
-								>Optional</span
-							>{/if}
+						{#if errors?.day}
+							<span class="field-error">{errors.day}</span>
+						{:else}
+							<span class="hint">Optional</span>
+						{/if}
 					</div>
 				</div>
 
@@ -235,8 +242,10 @@
 								<button
 									type="button"
 									aria-pressed={storage === opt.value}
-									onclick={() => (storage = opt.value)}>{opt.label}</button
+									onclick={() => (storage = opt.value)}
 								>
+									{opt.label}
+								</button>
 							{/each}
 						</div>
 						<input type="hidden" name="storage" value={storage} />
@@ -248,8 +257,10 @@
 								<button
 									type="button"
 									aria-pressed={status === opt.value}
-									onclick={() => (status = opt.value)}>{opt.label}</button
+									onclick={() => (status = opt.value)}
 								>
+									{opt.label}
+								</button>
 							{/each}
 						</div>
 						<input type="hidden" name="status" value={status} />

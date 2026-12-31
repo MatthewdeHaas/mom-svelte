@@ -126,7 +126,8 @@
 			stroke-width="2"
 			style="flex-shrink:0; margin-top: 1px;"
 		>
-			<circle cx="12" cy="12" r="10" /><path d="M12 8v4m0 4h.01" />
+			<circle cx="12" cy="12" r="10" />
+			<path d="M12 8v4m0 4h.01" />
 		</svg>
 		{form.error}
 	</div>
@@ -153,9 +154,8 @@
 			</svg>
 			<div>
 				<p class="warnings-title">
-					{groupedWarnings.length} normalization {groupedWarnings.length === 1
-						? 'notice'
-						: 'notices'}
+					{groupedWarnings.length} normalization
+					{groupedWarnings.length === 1 ? 'notice' : 'notices'}
 				</p>
 				<p class="warnings-sub">The importer accepted the file but made the adjustments below</p>
 			</div>
@@ -191,7 +191,8 @@
 				stroke="currentColor"
 				stroke-width="2"
 			>
-				<circle cx="12" cy="12" r="10" /><path d="M12 8v4m0 4h.01" />
+				<circle cx="12" cy="12" r="10" />
+				<path d="M12 8v4m0 4h.01" />
 			</svg>
 			<div>
 				<p class="error-title">
@@ -311,9 +312,8 @@
 							stroke-width="2"
 							style="color: var(--motm-pink-dark); flex-shrink: 0;"
 						>
-							<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline
-								points="14 2 14 8 20 8"
-							/>
+							<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+							<polyline points="14 2 14 8 20 8" />
 						</svg>
 						<span class="file-pill-name">{selectedFile.name}</span>
 						<span class="file-pill-size">{formatBytes(selectedFile.size)}</span>
@@ -332,7 +332,8 @@
 						stroke="currentColor"
 						stroke-width="2.5"
 					>
-						<polyline points="17 8 12 3 7 8" /><line x1="12" y1="3" x2="12" y2="15" />
+						<polyline points="17 8 12 3 7 8" />
+						<line x1="12" y1="3" x2="12" y2="15" />
 					</svg>
 					Import
 				</button>
@@ -376,39 +377,62 @@
 					<tr>
 						<th
 							style="text-align: left; padding: 7px 10px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--motm-text-muted); border-bottom: 1px solid var(--motm-border);"
-							>Column</th
 						>
+							Column
+						</th>
 						<th
 							style="text-align: left; padding: 7px 10px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--motm-text-muted); border-bottom: 1px solid var(--motm-border);"
-							>Required</th
 						>
+							Required
+						</th>
 						<th
 							style="text-align: left; padding: 7px 10px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--motm-text-muted); border-bottom: 1px solid var(--motm-border);"
-							>Notes</th
 						>
+							Notes
+						</th>
 					</tr>
 				</thead>
 				<tbody>
-					{#each [{ col: 'Customer', req: true, note: 'Must match existing company name' }, { col: 'Recipe', req: true, note: 'Must match existing recipe name' }, { col: 'Serving Date', req: true, note: 'YYYY-MM-DD' }, { col: 'Order Amount', req: true, note: 'Positive number' }, { col: 'Meal', req: true, note: 'Breakfast, Lunch, Snack, Snack R, or Dinner' }, { col: 'Shipment Date', req: true, note: 'YYYY-MM-DD, ≤ serving date' }, { col: 'Portion Size', req: false, note: 'Positive number (grams/units per serving)' }, { col: 'Day', req: false, note: '1-7 (production cycle day)' }, { col: 'Storage', req: false, note: 'f = frozen, c = chilled (blank = ambient)' }, { col: 'Client', req: false, note: 'Client name and/or allergens' }] as row (row.col)}
+					{#each
+						[
+							{ col: 'Customer', req: true, note: 'Must match existing company name' },
+							{ col: 'Recipe', req: true, note: 'Must match existing recipe name' },
+							{ col: 'Serving Date', req: true, note: 'YYYY-MM-DD' },
+							{ col: 'Order Amount', req: true, note: 'Positive number' },
+							{ col: 'Meal', req: true, note: 'Breakfast, Lunch, Snack, Snack R, or Dinner' },
+							{ col: 'Shipment Date', req: true, note: 'YYYY-MM-DD, ≤ serving date' },
+							{
+								col: 'Portion Size',
+								req: false,
+								note: 'Positive number (grams/units per serving)'
+							},
+							{ col: 'Day', req: false, note: '1-7 (production cycle day)' },
+							{ col: 'Storage', req: false, note: 'f = frozen, c = chilled (blank = ambient)' },
+							{ col: 'Client', req: false, note: 'Client name and/or allergens' }
+						] as row (row.col)
+					}
 						<tr>
 							<td
 								style="padding: 7px 10px; font-family: monospace; font-size: 12px; border-bottom: 1px solid var(--motm-border); color: var(--motm-text);"
-								>{row.col}</td
 							>
+								{row.col}
+							</td>
 							<td style="padding: 7px 10px; border-bottom: 1px solid var(--motm-border);">
 								{#if row.req}
 									<span
 										style="font-size: 11px; font-weight: 600; color: #A32D2D; background: #FCEBEB; padding: 1px 6px; border-radius: 3px;"
-										>Yes</span
 									>
+										Yes
+									</span>
 								{:else}
 									<span style="font-size: 11px; color: var(--motm-text-muted);">No</span>
 								{/if}
 							</td>
 							<td
 								style="padding: 7px 10px; border-bottom: 1px solid var(--motm-border); color: var(--motm-text-muted); font-size: 12px;"
-								>{row.note}</td
 							>
+								{row.note}
+							</td>
 						</tr>
 					{/each}
 				</tbody>

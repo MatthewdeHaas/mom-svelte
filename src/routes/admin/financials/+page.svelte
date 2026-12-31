@@ -136,7 +136,7 @@
 						<span>Subtotal: {formatCurrency(form.invoice.subtotal)}</span>
 					</div>
 					<div class="invoice-actions">
-						<button type="button" class="csv-btn" onclick={downloadCsv}> Download CSV </button>
+						<button type="button" class="csv-btn" onclick={downloadCsv}>Download CSV</button>
 					</div>
 				{/if}
 			</div>

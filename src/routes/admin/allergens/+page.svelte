@@ -94,8 +94,10 @@
 										type="button"
 										onclick={() => {
 											editingId = null;
-										}}>Cancel</button
+										}}
 									>
+										Cancel
+									</button>
 								</form>
 							{:else}
 								<span style="font-weight: 500;">{allergen.name}</span>
@@ -124,8 +126,10 @@
 										type="button"
 										onclick={() => {
 											confirmDeleteId = null;
-										}}>Cancel</button
+										}}
 									>
+										Cancel
+									</button>
 								</div>
 							{:else}
 								<div class="actions">

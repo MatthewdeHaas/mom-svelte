@@ -122,11 +122,14 @@
 							id="name"
 							name="name"
 							type="text"
-							value={form?.action === 'update'
-								? ((form?.values as Record<string, string>)?.name ?? data.company.name)
-								: data.company.name}
-							class:error={form?.action === 'update' &&
-								(form?.errors as Record<string, string>)?.name}
+							value={
+								form?.action === 'update'
+									? ((form?.values as Record<string, string>)?.name ?? data.company.name)
+									: data.company.name
+							}
+							class:error={
+								form?.action === 'update' && (form?.errors as Record<string, string>)?.name
+							}
 							disabled={!data.company.active}
 							required
 						/>
@@ -174,16 +177,15 @@
 							name="shipping_address"
 							rows="3"
 							disabled={!data.company.active}
-							>{form?.values?.shipping_address ?? data.company.shipping_address ?? ''}</textarea
-						>
+							>{form?.values?.shipping_address ?? data.company.shipping_address ?? ''}</textarea>
 					</div>
 				</div>
 
 				<div class="card-footer">
 					{#if !data.company.active}
-						<span style="font-size: 12.5px; color: var(--motm-text-muted);"
-							>Inactive companies cannot be edited</span
-						>
+						<span style="font-size: 12.5px; color: var(--motm-text-muted);">
+							Inactive companies cannot be edited
+						</span>
 					{:else}
 						<button type="submit" class="btn btn-primary">Save changes</button>
 					{/if}
@@ -234,11 +236,14 @@
 								name="email"
 								type="email"
 								placeholder="client@example.com"
-								value={form?.action === 'invite'
-									? ((form?.values as Record<string, string>)?.email ?? '')
-									: ''}
-								class:error={form?.action === 'invite' &&
-									(form?.errors as Record<string, string>)?.email}
+								value={
+									form?.action === 'invite'
+										? ((form?.values as Record<string, string>)?.email ?? '')
+										: ''
+								}
+								class:error={
+									form?.action === 'invite' && (form?.errors as Record<string, string>)?.email
+								}
 								required
 							/>
 							<button type="submit" class="btn btn-primary">Send invite</button>
@@ -318,8 +323,9 @@
 							Password (shown once — copy it now):
 							<code
 								style="display:inline-block;margin-left:6px;padding:2px 8px;background:#fff;border:1px solid #B6E7CC;border-radius:5px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;color:#2C1F24;letter-spacing:0.02em;"
-								>{form.password}</code
 							>
+								{form.password}
+							</code>
 						</div>
 					</div>
 				</div>
@@ -347,8 +353,9 @@
 							New password (shown once — copy it now):
 							<code
 								style="display:inline-block;margin-left:6px;padding:2px 8px;background:#fff;border:1px solid #B6E7CC;border-radius:5px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;color:#2C1F24;letter-spacing:0.02em;"
-								>{form.password}</code
 							>
+								{form.password}
+							</code>
 						</div>
 					</div>
 				</div>
@@ -364,18 +371,24 @@
 								name="name"
 								type="text"
 								placeholder="Full name"
-								value={form?.action === 'createUserWithPassword' &&
-								!('success' in form && form.success)
-									? ((form as unknown as { values?: Record<string, string> })?.values?.name ?? '')
-									: ''}
-								class:error={form?.action === 'createUserWithPassword' &&
-									(form as unknown as { errors?: Record<string, string> })?.errors?.name}
+								value={
+									form?.action === 'createUserWithPassword' && !('success' in form && form.success)
+										? ((form as unknown as { values?: Record<string, string> })?.values?.name ?? '')
+										: ''
+								}
+								class:error={
+									form?.action === 'createUserWithPassword' &&
+									(form as unknown as { errors?: Record<string, string> })?.errors?.name
+								}
 								required
 							/>
-							{#if form?.action === 'createUserWithPassword' && (form as unknown as { errors?: Record<string, string> })?.errors?.name}
-								<span class="field-error"
-									>{(form as unknown as { errors?: Record<string, string> }).errors?.name}</span
-								>
+							{#if
+								form?.action === 'createUserWithPassword' &&
+								(form as unknown as { errors?: Record<string, string> })?.errors?.name
+							}
+								<span class="field-error">
+									{(form as unknown as { errors?: Record<string, string> }).errors?.name}
+								</span>
 							{/if}
 						</div>
 						<div class="field">
@@ -385,18 +398,25 @@
 								name="email"
 								type="email"
 								placeholder="user@example.com"
-								value={form?.action === 'createUserWithPassword' &&
-								!('success' in form && form.success)
-									? ((form as unknown as { values?: Record<string, string> })?.values?.email ?? '')
-									: ''}
-								class:error={form?.action === 'createUserWithPassword' &&
-									(form as unknown as { errors?: Record<string, string> })?.errors?.email}
+								value={
+									form?.action === 'createUserWithPassword' && !('success' in form && form.success)
+										? ((form as unknown as { values?: Record<string, string> })?.values?.email ??
+											'')
+										: ''
+								}
+								class:error={
+									form?.action === 'createUserWithPassword' &&
+									(form as unknown as { errors?: Record<string, string> })?.errors?.email
+								}
 								required
 							/>
-							{#if form?.action === 'createUserWithPassword' && (form as unknown as { errors?: Record<string, string> })?.errors?.email}
-								<span class="field-error"
-									>{(form as unknown as { errors?: Record<string, string> }).errors?.email}</span
-								>
+							{#if
+								form?.action === 'createUserWithPassword' &&
+								(form as unknown as { errors?: Record<string, string> })?.errors?.email
+							}
+								<span class="field-error">
+									{(form as unknown as { errors?: Record<string, string> }).errors?.email}
+								</span>
 							{/if}
 						</div>
 					</div>
@@ -421,8 +441,10 @@
 									<button
 										type="submit"
 										class="invite-revoke-btn"
-										style="color:#92600A;border-color:#F5D28A;">Reset password</button
+										style="color:#92600A;border-color:#F5D28A;"
 									>
+										Reset password
+									</button>
 								</form>
 							</div>
 						{/each}
@@ -443,7 +465,7 @@
 						history are preserved and remain fully accessible.
 					</p>
 					<form method="POST" action="?/deactivate" use:enhance>
-						<button type="submit" class="btn btn-danger"> Deactivate company </button>
+						<button type="submit" class="btn btn-danger">Deactivate company</button>
 					</form>
 				</div>
 			</div>
@@ -468,9 +490,9 @@
 								{@const status = statusConfig[order.status as OrderStatus]}
 								<tr>
 									<td>
-										<a href={resolve('/admin/orders/[id]', { id: order.id })} class="td-link"
-											>{order.recipe_name}</a
-										>
+										<a href={resolve('/admin/orders/[id]', { id: order.id })} class="td-link">
+											{order.recipe_name}
+										</a>
 										<div class="td-muted" style="font-size: 11.5px; margin-top: 1px;">
 											{formatDate(order.serving_date)}
 										</div>
