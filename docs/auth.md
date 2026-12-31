@@ -58,9 +58,14 @@ Three ways, one role change each:
 
       railway run --service Postgres -- ./scripts/bootstrap-owner.sh owner@example.com
 
-  Rerunning without `--reset` changes nothing. `--reset` replaces the password.
-  The SQL is in `scripts/bootstrap-owner.sql`. Once the owner can sign in,
-  add other people from `/admin/team`.
+  Every run is idempotent. It sets the email and overwrites the password. To
+  rename an existing owner, pass `--from <old-email>`. The script refuses if
+  the old email doesn't exist or the new one already does. The SQL is in
+  `scripts/bootstrap-owner.sql`.
+
+  Use the same email for `OWNER_EMAIL` on the Rust service. The team page
+  decides who is owner by comparing against it, so a mismatch locks you out
+  of `/admin/team`. Once the owner can sign in, add other people from there.
 - **Team page** — `/admin/team`, backed by `/api/admins`. Only the owner
   (`OWNER_EMAIL`, enforced in Rust) can add or remove admins. Adding a new
   email creates a login with a generated password, shown once. Adding an
