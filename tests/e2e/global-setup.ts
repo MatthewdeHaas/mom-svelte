@@ -112,6 +112,17 @@ async function cleanup(pool: Pool) {
  * repo root (or source `.direnv/flake-profile-*.rc`) and retry.
  */
 function buildRustApi() {
+  // CI downloads the binary that its own build job produced and tested, so
+  // it must not be recompiled here. PREBUILT_RUST_API=1 is set only in the
+  // e2e job of ci.yaml. Local runs are unchanged.
+  if (process.env.PREBUILT_RUST_API === '1') {
+    const bin = join(process.cwd(), 'admin-operations-rust', 'target', 'release', 'api');
+    if (!existsSync(bin)) {
+      throw new Error(`globalSetup: PREBUILT_RUST_API=1 but ${bin} is missing`);
+    }
+    console.log(`[globalSetup] using prebuilt ${bin}`);
+    return;
+  }
   const rustDir = join(process.cwd(), 'admin-operations-rust');
   if (!existsSync(rustDir)) {
     throw new Error(`globalSetup: ${rustDir} not found — Rust workspace missing`);
