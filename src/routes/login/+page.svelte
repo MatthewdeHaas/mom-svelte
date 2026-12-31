@@ -8,9 +8,8 @@
   let error = $state('');
   let loading = $state(false);
 
-  // Dev-only toggle keeps the magic-link path exercised. In production this
-  // whole block is tree-shaken out via `import.meta.env.DEV`.
-  const DEV = import.meta.env.DEV;
+  // Password is the primary login. Magic link is the recovery path: it only
+  // sends to already-registered emails (see src/lib/server/auth.ts).
   let mode = $state<'password' | 'magic'>('password');
   let magicSent = $state(false);
 
@@ -322,17 +321,13 @@
           </form>
         {/if}
 
-        {#if DEV}
-          <!-- Dev-only toggle keeps the dormant magic-link path testable
-               without exposing it to end users in production builds. -->
-          <button
-            type="button"
-            class="mode-toggle"
-            onclick={() => { mode = mode === 'password' ? 'magic' : 'password'; error = ''; magicSent = false; }}
-          >
-            [dev] switch to {mode === 'password' ? 'magic-link' : 'password'} mode
-          </button>
-        {/if}
+        <button
+          type="button"
+          class="mode-toggle"
+          onclick={() => { mode = mode === 'password' ? 'magic' : 'password'; error = ''; magicSent = false; }}
+        >
+          {mode === 'password' ? 'Email me a sign-in link instead' : 'Use password instead'}
+        </button>
       </div>
     {/if}
 
