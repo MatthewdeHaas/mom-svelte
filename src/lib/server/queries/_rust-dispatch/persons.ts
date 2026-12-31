@@ -9,9 +9,15 @@ import type {
 	Person,
 	PersonWithAllergens,
 	UpdatePerson,
-	UpsertAttendance,
+	UpsertAttendance
 } from '$lib/types';
-import { internalJson, internalJsonOrNull, filtersToQueryString, normalizeBody, isoToDate } from './shared';
+import {
+	internalJson,
+	internalJsonOrNull,
+	filtersToQueryString,
+	normalizeBody,
+	isoToDate
+} from './shared';
 
 // -----
 // persons + attendance — per-company data; the Rust side scopes
@@ -38,7 +44,7 @@ export async function getPersonsByCompany(
 ): Promise<Person[]> {
 	const qs = filtersToQueryString({
 		company_id: companyId,
-		include_inactive: opts.includeInactive,
+		include_inactive: opts.includeInactive
 	});
 	return internalJson<Person[]>(`/api/persons${qs}`, caller);
 }
@@ -60,10 +66,7 @@ export async function getPersonWithAllergens(
 	caller: InternalCaller
 ): Promise<PersonWithAllergens | null> {
 	const qs = filtersToQueryString({ include_inactive: opts.includeInactive });
-	return internalJsonOrNull<PersonWithAllergens>(
-		`/api/persons/${id}/with-allergens${qs}`,
-		caller
-	);
+	return internalJsonOrNull<PersonWithAllergens>(`/api/persons/${id}/with-allergens${qs}`, caller);
 }
 
 /** GET /api/persons/with-allergens?company_id=… — list with embedded allergens. */
@@ -74,7 +77,7 @@ export async function getPersonsWithAllergensByCompany(
 ): Promise<PersonWithAllergens[]> {
 	const qs = filtersToQueryString({
 		company_id: companyId,
-		include_inactive: opts.includeInactive,
+		include_inactive: opts.includeInactive
 	});
 	return internalJson<PersonWithAllergens[]>(`/api/persons/with-allergens${qs}`, caller);
 }
@@ -88,10 +91,7 @@ export async function getPersonAllergens(
 }
 
 /** POST /api/persons. */
-export async function createPerson(
-	data: InsertPerson,
-	caller: InternalCaller
-): Promise<Person> {
+export async function createPerson(data: InsertPerson, caller: InternalCaller): Promise<Person> {
 	return internalJson<Person>('/api/persons', caller, {
 		method: 'POST',
 		body: JSON.stringify(normalizeBody(data as unknown as Record<string, unknown>))
@@ -111,12 +111,9 @@ export async function updatePerson(
 }
 
 /** POST /api/persons/:id/deactivate — soft delete; 404 → null. */
-export async function deactivatePerson(
-	id: string,
-	caller: InternalCaller
-): Promise<Person | null> {
+export async function deactivatePerson(id: string, caller: InternalCaller): Promise<Person | null> {
 	return internalJsonOrNull<Person>(`/api/persons/${id}/deactivate`, caller, {
-		method: 'POST',
+		method: 'POST'
 	});
 }
 
@@ -126,11 +123,9 @@ export async function addPersonAllergen(
 	allergenId: string,
 	caller: InternalCaller
 ): Promise<void> {
-	await internalJson<void>(
-		`/api/persons/${personId}/allergens/${allergenId}`,
-		caller,
-		{ method: 'POST' }
-	);
+	await internalJson<void>(`/api/persons/${personId}/allergens/${allergenId}`, caller, {
+		method: 'POST'
+	});
 }
 
 /** DELETE /api/persons/:id/allergens/:allergen_id — idempotent. */
@@ -139,11 +134,9 @@ export async function removePersonAllergen(
 	allergenId: string,
 	caller: InternalCaller
 ): Promise<void> {
-	await internalJson<void>(
-		`/api/persons/${personId}/allergens/${allergenId}`,
-		caller,
-		{ method: 'DELETE' }
-	);
+	await internalJson<void>(`/api/persons/${personId}/allergens/${allergenId}`, caller, {
+		method: 'DELETE'
+	});
 }
 
 /** PUT /api/persons/:id/allergens — replace full set. Transactional on server. */
@@ -154,7 +147,7 @@ export async function setPersonAllergens(
 ): Promise<void> {
 	await internalJson<void>(`/api/persons/${personId}/allergens`, caller, {
 		method: 'PUT',
-		body: JSON.stringify({ allergen_ids: allergenIds }),
+		body: JSON.stringify({ allergen_ids: allergenIds })
 	});
 }
 
@@ -170,7 +163,7 @@ export async function getAttendanceByDate(
 ): Promise<AttendanceWithPerson[]> {
 	const qs = filtersToQueryString({
 		company_id: companyId,
-		serving_date: servingDate,
+		serving_date: servingDate
 	});
 	const rows = await internalJson<AttendanceWithPerson[]>(`/api/attendance${qs}`, caller);
 	return rows.map(hydrateAttendance);
@@ -199,9 +192,7 @@ export async function upsertAttendanceBatch(
 	await internalJson<void>('/api/attendance/batch', caller, {
 		method: 'POST',
 		body: JSON.stringify({
-			records: records.map((r) =>
-				normalizeBody(r as unknown as Record<string, unknown>)
-			),
-		}),
+			records: records.map((r) => normalizeBody(r as unknown as Record<string, unknown>))
+		})
 	});
 }

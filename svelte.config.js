@@ -10,7 +10,7 @@ const config = {
 		typescript: {
 			config: (config) => ({
 				...config,
-				include: [...config.include ]
+				include: [...config.include]
 			})
 		}
 	}

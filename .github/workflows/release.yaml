@@ -48,7 +48,7 @@ jobs:
     permissions:
       contents: read
       packages: write
-      actions: read   # find and download the PR CI artifact
+      actions: read # find and download the PR CI artifact
 
     steps:
       - name: Checkout
@@ -139,7 +139,7 @@ jobs:
     permissions:
       contents: read
       packages: write
-      actions: read   # find and download the PR CI artifact
+      actions: read # find and download the PR CI artifact
 
     steps:
       - name: Checkout

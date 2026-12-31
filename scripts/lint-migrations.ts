@@ -62,9 +62,7 @@ const RULES: Array<{ name: string; pattern: RegExp }> = [
 function stripComments(sql: string): string {
 	// Block comments first; replace with spaces + newlines so line
 	// numbers don't shift.
-	let out = sql.replace(/\/\*[\s\S]*?\*\//g, (m) =>
-		m.replace(/[^\n]/g, ' ')
-	);
+	let out = sql.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '));
 	// Line comments: everything from `--` to end-of-line.
 	out = out.replace(/--[^\n]*/g, (m) => m.replace(/[^\n]/g, ' '));
 	return out;
@@ -89,7 +87,7 @@ function fileHasBareCreateType(stripped: string): boolean {
 	// For each CREATE TYPE occurrence, verify it's inside a DO $$ ...
 	// EXCEPTION ... END $$ block.
 	let idx = 0;
-	while ((bareRe.lastIndex = idx, bareRe.exec(stripped))) {
+	while (((bareRe.lastIndex = idx), bareRe.exec(stripped))) {
 		const pos = bareRe.lastIndex - 'CREATE TYPE'.length;
 		if (!isInsideDoExceptionBlock(stripped, pos)) return true;
 		idx = bareRe.lastIndex;

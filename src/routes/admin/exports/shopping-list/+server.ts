@@ -25,7 +25,7 @@ export const GET: RequestHandler = async ({ locals, url, request }) => {
 	const upstream = await internalFetch(
 		`/api/exports/shopping-list?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
 		caller,
-		{ requestId: locals.requestId },
+		{ requestId: locals.requestId }
 	);
 	if (!upstream.ok) {
 		return exportFailure(upstream, request);
@@ -36,7 +36,7 @@ export const GET: RequestHandler = async ({ locals, url, request }) => {
 			'Content-Type':
 				upstream.headers.get('content-type') ??
 				'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-			'Content-Disposition': upstream.headers.get('content-disposition') ?? '',
-		},
+			'Content-Disposition': upstream.headers.get('content-disposition') ?? ''
+		}
 	});
 };

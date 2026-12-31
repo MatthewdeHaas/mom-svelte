@@ -14,7 +14,11 @@
 	}
 
 	function fmt(iso: string): string {
-		return new Date(iso).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+		return new Date(iso).toLocaleDateString('en-US', {
+			year: 'numeric',
+			month: 'short',
+			day: 'numeric'
+		});
 	}
 </script>
 
@@ -32,7 +36,16 @@
 	</header>
 
 	{#if data.isOwner}
-		<form class="add-form" method="POST" action="?/add" use:enhance={() => async ({ update }) => { copied = false; await update(); }}>
+		<form
+			class="add-form"
+			method="POST"
+			action="?/add"
+			use:enhance={() =>
+				async ({ update }) => {
+					copied = false;
+					await update();
+				}}
+		>
 			<input
 				type="email"
 				name="email"
@@ -48,10 +61,14 @@
 	{#if form?.action === 'add' && form.success}
 		{#if form.created && form.password}
 			<div class="notice ok">
-				<p>Created admin login for {form.email}. Share this password now. It won't be shown again.</p>
+				<p>
+					Created admin login for {form.email}. Share this password now. It won't be shown again.
+				</p>
 				<p class="pw">
 					<code>{form.password}</code>
-					<button type="button" onclick={() => copyPassword(form.password ?? '')}>{copied ? 'Copied' : 'Copy'}</button>
+					<button type="button" onclick={() => copyPassword(form.password ?? '')}
+						>{copied ? 'Copied' : 'Copy'}</button
+					>
 				</p>
 			</div>
 		{:else}
@@ -74,16 +91,29 @@
 			{#each data.admins as admin (admin.id)}
 				{@const isMe = admin.id === data.meId}
 				<tr>
-					<td>{admin.email}{#if isMe} <span class="you">(you)</span>{/if}</td>
+					<td
+						>{admin.email}{#if isMe}
+							<span class="you">(you)</span>{/if}</td
+					>
 					<td>{admin.name}</td>
 					<td>{fmt(admin.createdAt)}</td>
 					<td class="actions-col">
 						{#if !data.isOwner}
 							<!-- operators can't change the team -->
 						{:else if isMe}
-							<button type="button" disabled title="You cannot remove your own admin access">Remove</button>
+							<button type="button" disabled title="You cannot remove your own admin access"
+								>Remove</button
+							>
 						{:else if confirmId === admin.id}
-							<form method="POST" action="?/remove" use:enhance={() => async ({ update }) => { confirmId = null; await update(); }}>
+							<form
+								method="POST"
+								action="?/remove"
+								use:enhance={() =>
+									async ({ update }) => {
+										confirmId = null;
+										await update();
+									}}
+							>
 								<input type="hidden" name="id" value={admin.id} />
 								<button type="submit" class="danger">Confirm remove</button>
 								<button type="button" onclick={() => (confirmId = null)}>Cancel</button>

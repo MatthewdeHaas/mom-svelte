@@ -14,20 +14,20 @@ import type { Pool } from 'pg';
  * interrupt. Normal afterAll cleanup is unaffected.
  */
 export function registerCrashCleanup(pool: Pool, nsPrefix: string): void {
-  const cleanup = async (signal: NodeJS.Signals) => {
-    try {
-      await pool.query(
-        `DELETE FROM "order" WHERE company_id IN (SELECT id FROM company WHERE name LIKE $1)`,
-        [`${nsPrefix}%`],
-      );
-      await pool.query(`DELETE FROM recipe  WHERE name LIKE $1`, [`${nsPrefix}%`]);
-      await pool.query(`DELETE FROM company WHERE name LIKE $1`, [`${nsPrefix}%`]);
-    } catch {
-      // best effort — the DB may already be gone
-    }
-    // 130 = 128 + SIGINT(2); 143 = 128 + SIGTERM(15). Shell convention.
-    process.exit(signal === 'SIGINT' ? 130 : 143);
-  };
-  process.once('SIGINT', () => cleanup('SIGINT'));
-  process.once('SIGTERM', () => cleanup('SIGTERM'));
+	const cleanup = async (signal: NodeJS.Signals) => {
+		try {
+			await pool.query(
+				`DELETE FROM "order" WHERE company_id IN (SELECT id FROM company WHERE name LIKE $1)`,
+				[`${nsPrefix}%`]
+			);
+			await pool.query(`DELETE FROM recipe  WHERE name LIKE $1`, [`${nsPrefix}%`]);
+			await pool.query(`DELETE FROM company WHERE name LIKE $1`, [`${nsPrefix}%`]);
+		} catch {
+			// best effort — the DB may already be gone
+		}
+		// 130 = 128 + SIGINT(2); 143 = 128 + SIGTERM(15). Shell convention.
+		process.exit(signal === 'SIGINT' ? 130 : 143);
+	};
+	process.once('SIGINT', () => cleanup('SIGINT'));
+	process.once('SIGTERM', () => cleanup('SIGTERM'));
 }

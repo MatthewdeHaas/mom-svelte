@@ -140,6 +140,53 @@ jobs:
           retention-days: 30
           if-no-files-found: error
 
+  # Runs on every PR, with no path gate, so formatting and lint are checked
+  # even for docs-only or config-only changes.
+  lint:
+    name: Lint (prettier, eslint)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 1
+
+      - name: Setup Node
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 26
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10
+          run_install: false
+
+      - name: Get pnpm store directory
+        id: pnpm-cache
+        run: echo "STORE_PATH=$(pnpm store path --silent)" >> $GITHUB_OUTPUT
+
+      - name: Cache pnpm store
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
+          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-store-
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Prettier (blocking)
+        run: pnpm exec prettier --check .
+
+      # Reported, not blocking: ESLint has a backlog of existing errors.
+      # Remove `continue-on-error` once they are fixed or the rules are settled.
+      - name: ESLint (non-blocking for now)
+        continue-on-error: true
+        run: pnpm exec eslint .
+
   web:
     name: Web (typecheck, unit tests, build)
     runs-on: ubuntu-latest
@@ -171,7 +218,7 @@ jobs:
       BETTER_AUTH_URL: http://localhost:5173
       ADMIN_EMAIL: admin@test.com
       RESEND_API_KEY: re_placeholder
-      EMAIL_FROM: "Meals on the Move <noreply@test.internal>"
+      EMAIL_FROM: 'Meals on the Move <noreply@test.internal>'
 
     steps:
       - name: Checkout (shallow, so path-gate action is on disk)
@@ -318,7 +365,7 @@ jobs:
       PLAYWRIGHT_BASE_URL: http://localhost:5174
       ADMIN_EMAIL: admin@test.com
       RESEND_API_KEY: re_placeholder
-      EMAIL_FROM: "Meals on the Move <noreply@test.internal>"
+      EMAIL_FROM: 'Meals on the Move <noreply@test.internal>'
 
     steps:
       - name: Checkout (shallow, so path-gate action is on disk)

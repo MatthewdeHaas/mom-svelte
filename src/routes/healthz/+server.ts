@@ -24,9 +24,6 @@ export const GET: RequestHandler = async () => {
 		return json({ status: 'ok' });
 	} catch (err) {
 		logger.warn({ err }, 'healthz: db ping failed');
-		return json(
-			{ status: 'degraded', reason: 'db' },
-			{ status: 503 }
-		);
+		return json({ status: 'degraded', reason: 'db' }, { status: 503 });
 	}
 };

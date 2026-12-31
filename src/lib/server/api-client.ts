@@ -61,9 +61,7 @@ export class InternalApiError extends Error {
  */
 export function callerFromLocals(locals: App.Locals): InternalCaller {
 	if (!locals.user) {
-		throw new Error(
-			'callerFromLocals: locals.user is null — route is not behind an auth hook'
-		);
+		throw new Error('callerFromLocals: locals.user is null — route is not behind an auth hook');
 	}
 	return {
 		userId: locals.user.id,
@@ -136,12 +134,7 @@ export async function internalFetch(
 		opts.body instanceof Blob ||
 		opts.body instanceof URLSearchParams ||
 		opts.body instanceof ReadableStream;
-	if (
-		opts.body &&
-		!bodyOwnsContentType &&
-		!headers['content-type'] &&
-		!headers['Content-Type']
-	) {
+	if (opts.body && !bodyOwnsContentType && !headers['content-type'] && !headers['Content-Type']) {
 		headers['content-type'] = 'application/json';
 	}
 

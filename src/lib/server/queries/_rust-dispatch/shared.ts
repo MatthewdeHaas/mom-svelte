@@ -37,9 +37,7 @@ export async function internalFetch(
 }
 
 /** Lazy proxy for `internalJson<T>`. */
-export async function internalJson<T>(
-	...args: Parameters<ApiClient['internalJson']>
-): Promise<T> {
+export async function internalJson<T>(...args: Parameters<ApiClient['internalJson']>): Promise<T> {
 	const m = await apiClient();
 	return m.internalJson<T>(...args);
 }
@@ -67,9 +65,7 @@ export function isInternalApiError(err: unknown): err is Error & { status: numbe
  * Exported so dispatchers in sibling query files can reuse it without
  * reimplementing the shuffling.
  */
-export function serializeFilters(
-	filters: Record<string, unknown>
-): [string, string][] {
+export function serializeFilters(filters: Record<string, unknown>): [string, string][] {
 	const out: [string, string][] = [];
 	for (const [k, v] of Object.entries(filters)) {
 		if (v === undefined || v === null) continue;

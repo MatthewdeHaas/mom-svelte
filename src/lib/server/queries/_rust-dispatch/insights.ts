@@ -1,10 +1,7 @@
 // Rust domain: crates/api/src/insights.rs. Split out of the former _rust-dispatch.ts.
 
 import type { InternalCaller } from '$lib/server/api-client';
-import type {
-	OrderSource,
-	OrderStatus,
-} from '$lib/types';
+import type { OrderSource, OrderStatus } from '$lib/types';
 import { internalJson, filtersToQueryString } from './shared';
 
 // -------------------------------------------------------------------
@@ -74,7 +71,7 @@ export async function getKPIMetrics(
 	to: string,
 	priorFrom: string,
 	priorTo: string,
-	caller: InternalCaller,
+	caller: InternalCaller
 ): Promise<KPIMetrics> {
 	const qs = filtersToQueryString({ from, to, prior_from: priorFrom, prior_to: priorTo });
 	return internalJson<KPIMetrics>(`/api/insights/kpi${qs}`, caller);
@@ -84,7 +81,7 @@ export async function getOrderVolumeSeries(
 	from: string,
 	to: string,
 	granularity: 'daily' | 'weekly',
-	caller: InternalCaller,
+	caller: InternalCaller
 ): Promise<VolumeSeries[]> {
 	const qs = filtersToQueryString({ from, to, granularity });
 	return internalJson<VolumeSeries[]>(`/api/insights/volume${qs}`, caller);
@@ -94,7 +91,7 @@ export async function getTopRecipes(
 	from: string,
 	to: string,
 	limit: number,
-	caller: InternalCaller,
+	caller: InternalCaller
 ): Promise<TopRecipe[]> {
 	const qs = filtersToQueryString({ from, to, limit });
 	return internalJson<TopRecipe[]>(`/api/insights/top-recipes${qs}`, caller);
@@ -103,7 +100,7 @@ export async function getTopRecipes(
 export async function getCompanyBreakdown(
 	from: string,
 	to: string,
-	caller: InternalCaller,
+	caller: InternalCaller
 ): Promise<CompanyBreakdown[]> {
 	const qs = filtersToQueryString({ from, to });
 	return internalJson<CompanyBreakdown[]>(`/api/insights/companies${qs}`, caller);
@@ -112,7 +109,7 @@ export async function getCompanyBreakdown(
 export async function getSourceMix(
 	from: string,
 	to: string,
-	caller: InternalCaller,
+	caller: InternalCaller
 ): Promise<SourceMix[]> {
 	const qs = filtersToQueryString({ from, to });
 	return internalJson<SourceMix[]>(`/api/insights/source-mix${qs}`, caller);
@@ -121,7 +118,7 @@ export async function getSourceMix(
 export async function getIngredientDemand(
 	from: string,
 	to: string,
-	caller: InternalCaller,
+	caller: InternalCaller
 ): Promise<IngredientDemand[]> {
 	const qs = filtersToQueryString({ from, to });
 	return internalJson<IngredientDemand[]>(`/api/insights/ingredients${qs}`, caller);
@@ -130,7 +127,7 @@ export async function getIngredientDemand(
 export async function getAttendanceRate(
 	from: string,
 	to: string,
-	caller: InternalCaller,
+	caller: InternalCaller
 ): Promise<AttendanceDayRate[]> {
 	const qs = filtersToQueryString({ from, to });
 	return internalJson<AttendanceDayRate[]>(`/api/insights/attendance${qs}`, caller);
@@ -139,7 +136,7 @@ export async function getAttendanceRate(
 export async function getAttendanceByCompany(
 	from: string,
 	to: string,
-	caller: InternalCaller,
+	caller: InternalCaller
 ): Promise<AttendanceByCompany[]> {
 	const qs = filtersToQueryString({ from, to });
 	return internalJson<AttendanceByCompany[]>(`/api/insights/attendance-by-company${qs}`, caller);

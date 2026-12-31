@@ -47,15 +47,15 @@ export interface InvoiceSummary {
 
 export async function getRecipesWithMarginsPaginated(
 	pagination: PaginationParams,
-	caller: InternalCaller,
+	caller: InternalCaller
 ): Promise<PaginatedResult<RecipeMargin>> {
 	const qs = filtersToQueryString({
 		page: pagination.page,
-		per_page: pagination.perPage,
+		per_page: pagination.perPage
 	});
 	return internalJson<PaginatedResult<RecipeMargin>>(
 		`/api/financials/recipe-margins/paginated${qs}`,
-		caller,
+		caller
 	);
 }
 
@@ -63,7 +63,7 @@ export async function getInvoiceData(
 	companyId: string,
 	from: string,
 	to: string,
-	caller: InternalCaller,
+	caller: InternalCaller
 ): Promise<InvoiceSummary | null> {
 	const qs = filtersToQueryString({ company_id: companyId, from, to });
 	return internalJsonOrNull<InvoiceSummary>(`/api/financials/invoice${qs}`, caller);

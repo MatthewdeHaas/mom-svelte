@@ -3,7 +3,14 @@
 import type { InternalCaller } from '$lib/server/api-client';
 import { ConflictError } from '$lib/server/errors';
 import type { PaginatedResult, PaginationParams } from '../pagination';
-import { internalJson, internalJsonOrNull, isInternalApiError, filtersToQueryString, normalizeBody, recipeConflictAware } from './shared';
+import {
+	internalJson,
+	internalJsonOrNull,
+	isInternalApiError,
+	filtersToQueryString,
+	normalizeBody,
+	recipeConflictAware
+} from './shared';
 
 // -------------------------------------------------------------------
 // RECIPES — global master data (no company scoping).
@@ -27,12 +34,12 @@ import type {
 	InsertRecipe,
 	UpdateRecipe,
 	RecipeWithIngredients,
-	RecipeIngredient,
+	RecipeIngredient
 } from '$lib/types';
 
 export async function getRecipes(
 	opts: { includeInactive?: boolean } = {},
-	caller: InternalCaller,
+	caller: InternalCaller
 ): Promise<Recipe[]> {
 	const qs = filtersToQueryString({ include_inactive: opts.includeInactive });
 	return internalJson<Recipe[]>(`/api/recipes${qs}`, caller);
@@ -41,7 +48,7 @@ export async function getRecipes(
 export async function getRecipeById(
 	id: string,
 	opts: { includeInactive?: boolean } = {},
-	caller: InternalCaller,
+	caller: InternalCaller
 ): Promise<Recipe | null> {
 	const qs = filtersToQueryString({ include_inactive: opts.includeInactive });
 	return internalJsonOrNull<Recipe>(`/api/recipes/${id}${qs}`, caller);
@@ -50,7 +57,7 @@ export async function getRecipeById(
 export async function getRecipeByName(
 	name: string,
 	opts: { includeInactive?: boolean } = {},
-	caller: InternalCaller,
+	caller: InternalCaller
 ): Promise<Recipe | null> {
 	const qs = filtersToQueryString({ name, include_inactive: opts.includeInactive });
 	return internalJsonOrNull<Recipe>(`/api/recipes/by-name${qs}`, caller);
@@ -59,18 +66,18 @@ export async function getRecipeByName(
 export async function getRecipeWithIngredients(
 	id: string,
 	opts: { includeInactive?: boolean } = {},
-	caller: InternalCaller,
+	caller: InternalCaller
 ): Promise<RecipeWithIngredients | null> {
 	const qs = filtersToQueryString({ include_inactive: opts.includeInactive });
 	return internalJsonOrNull<RecipeWithIngredients>(
 		`/api/recipes/${id}/with-ingredients${qs}`,
-		caller,
+		caller
 	);
 }
 
 export async function getRecipesWithIngredients(
 	opts: { includeInactive?: boolean } = {},
-	caller: InternalCaller,
+	caller: InternalCaller
 ): Promise<RecipeWithIngredients[]> {
 	const qs = filtersToQueryString({ include_inactive: opts.includeInactive });
 	return internalJson<RecipeWithIngredients[]>(`/api/recipes/with-ingredients${qs}`, caller);
@@ -78,7 +85,7 @@ export async function getRecipesWithIngredients(
 
 export async function getRecipesWithIngredientsByIds(
 	ids: string[],
-	caller: InternalCaller,
+	caller: InternalCaller
 ): Promise<Map<string, RecipeWithIngredients>> {
 	if (ids.length === 0) return new Map();
 	const qs = filtersToQueryString({ ids: ids.join(',') });
@@ -91,41 +98,38 @@ export async function getRecipesWithIngredientsByIds(
 export async function getRecipesWithIngredientsPaginated(
 	opts: { includeInactive?: boolean; search?: string },
 	pagination: PaginationParams,
-	caller: InternalCaller,
+	caller: InternalCaller
 ): Promise<PaginatedResult<RecipeWithIngredients>> {
 	const qs = filtersToQueryString({
 		include_inactive: opts.includeInactive,
 		search: opts.search,
 		page: pagination.page,
-		per_page: pagination.perPage,
+		per_page: pagination.perPage
 	});
 	return internalJson<PaginatedResult<RecipeWithIngredients>>(
 		`/api/recipes/paginated${qs}`,
-		caller,
+		caller
 	);
 }
 
 export async function getRecipeIngredients(
 	recipeId: string,
-	caller: InternalCaller,
+	caller: InternalCaller
 ): Promise<RecipeIngredient[]> {
 	return internalJson<RecipeIngredient[]>(`/api/recipes/${recipeId}/ingredients`, caller);
 }
 
-export async function createRecipe(
-	data: InsertRecipe,
-	caller: InternalCaller,
-): Promise<Recipe> {
+export async function createRecipe(data: InsertRecipe, caller: InternalCaller): Promise<Recipe> {
 	return recipeConflictAware<Recipe>('/api/recipes', caller, {
 		method: 'POST',
-		body: JSON.stringify(normalizeBody(data as unknown as Record<string, unknown>)),
+		body: JSON.stringify(normalizeBody(data as unknown as Record<string, unknown>))
 	});
 }
 
 export async function updateRecipe(
 	id: string,
 	data: UpdateRecipe,
-	caller: InternalCaller,
+	caller: InternalCaller
 ): Promise<Recipe | null> {
 	// Three-state price_per_meal: present+value → set, present+null →
 	// clear, absent → leave alone. `normalizeBody` strips `undefined`
@@ -136,7 +140,7 @@ export async function updateRecipe(
 	try {
 		return await internalJson<Recipe>(`/api/recipes/${id}`, caller, {
 			method: 'PATCH',
-			body: JSON.stringify(normalizeBody(body)),
+			body: JSON.stringify(normalizeBody(body))
 		});
 	} catch (err) {
 		if (isInternalApiError(err) && err.status === 404) return null;
@@ -147,12 +151,9 @@ export async function updateRecipe(
 	}
 }
 
-export async function deactivateRecipe(
-	id: string,
-	caller: InternalCaller,
-): Promise<Recipe | null> {
+export async function deactivateRecipe(id: string, caller: InternalCaller): Promise<Recipe | null> {
 	return internalJsonOrNull<Recipe>(`/api/recipes/${id}/deactivate`, caller, {
-		method: 'POST',
+		method: 'POST'
 	});
 }
 
@@ -161,42 +162,36 @@ export async function addRecipeIngredient(
 	ingredientId: string,
 	amount: number,
 	unit: string,
-	caller: InternalCaller,
+	caller: InternalCaller
 ): Promise<void> {
-	await internalJson<void>(
-		`/api/recipes/${recipeId}/ingredients/${ingredientId}`,
-		caller,
-		{ method: 'POST', body: JSON.stringify({ amount, unit }) },
-	);
+	await internalJson<void>(`/api/recipes/${recipeId}/ingredients/${ingredientId}`, caller, {
+		method: 'POST',
+		body: JSON.stringify({ amount, unit })
+	});
 }
 
 export async function removeRecipeIngredient(
 	recipeId: string,
 	ingredientId: string,
-	caller: InternalCaller,
+	caller: InternalCaller
 ): Promise<void> {
-	await internalJson<void>(
-		`/api/recipes/${recipeId}/ingredients/${ingredientId}`,
-		caller,
-		{ method: 'DELETE' },
-	);
+	await internalJson<void>(`/api/recipes/${recipeId}/ingredients/${ingredientId}`, caller, {
+		method: 'DELETE'
+	});
 }
 
 export async function setRecipeIngredients(
 	recipeId: string,
 	ingredient: Array<{ ingredient_id: string; amount: number; unit: string }>,
-	caller: InternalCaller,
+	caller: InternalCaller
 ): Promise<void> {
 	await internalJson<void>(`/api/recipes/${recipeId}/ingredients`, caller, {
 		method: 'PUT',
-		body: JSON.stringify({ ingredient }),
+		body: JSON.stringify({ ingredient })
 	});
 }
 
-export async function isRecipeActive(
-	id: string,
-	caller: InternalCaller,
-): Promise<boolean> {
+export async function isRecipeActive(id: string, caller: InternalCaller): Promise<boolean> {
 	const r = await internalJson<{ active: boolean }>(`/api/recipes/${id}/active`, caller);
 	return r.active;
 }

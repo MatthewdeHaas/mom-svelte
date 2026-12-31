@@ -19,47 +19,56 @@ const REQUEST_ID_RE = /^[A-Za-z0-9._~-]{1,128}$/;
  * correlate without reading logs.
  */
 const handleRequestId: Handle = async ({ event, resolve }) => {
-  const incoming = event.request.headers.get('x-request-id');
-  const requestId = incoming && REQUEST_ID_RE.test(incoming) ? incoming : randomUUID();
-  event.locals.requestId = requestId;
-  const response = await resolve(event);
-  response.headers.set('x-request-id', requestId);
-  return response;
+	const incoming = event.request.headers.get('x-request-id');
+	const requestId = incoming && REQUEST_ID_RE.test(incoming) ? incoming : randomUUID();
+	event.locals.requestId = requestId;
+	const response = await resolve(event);
+	response.headers.set('x-request-id', requestId);
+	return response;
 };
 
 const handleBetterAuth: Handle = async ({ event, resolve }) => {
-  if (building) return resolve(event);
+	if (building) return resolve(event);
 
 	const session = await auth.api.getSession({ headers: event.request.headers });
-  event.locals.user = session?.user ?? null;
-  event.locals.session = session?.session ?? null;
+	event.locals.user = session?.user ?? null;
+	event.locals.session = session?.session ?? null;
 
 	return svelteKitHandler({ event, resolve, auth, building });
 };
 
 const handleLogging: Handle = async ({ event, resolve }) => {
-  const start = Date.now();
-  const response = await resolve(event);
-  const ms = Date.now() - start;
-  const { method } = event.request;
-  const { pathname } = event.url;
+	const start = Date.now();
+	const response = await resolve(event);
+	const ms = Date.now() - start;
+	const { method } = event.request;
+	const { pathname } = event.url;
 
-  // Redact auth pathnames to avoid logging magic link tokens or secrets
-  const safePathname = pathname.startsWith('/auth/') ? '/auth/[redacted]' : pathname;
+	// Redact auth pathnames to avoid logging magic link tokens or secrets
+	const safePathname = pathname.startsWith('/auth/') ? '/auth/[redacted]' : pathname;
 
-  logger.info(
-    { requestId: event.locals.requestId, method, pathname: safePathname, status: response.status, ms },
-  );
+	logger.info({
+		requestId: event.locals.requestId,
+		method,
+		pathname: safePathname,
+		status: response.status,
+		ms
+	});
 
-  return response;
+	return response;
 };
 
 export const handle: Handle = sequence(handleRequestId, handleBetterAuth, handleLogging);
 
 export const handleError: HandleServerError = ({ error, event }) => {
-  logger.error(
-    { requestId: event.locals.requestId, err: error, method: event.request.method, pathname: event.url.pathname },
-    'Unhandled server error',
-  );
-  return { message: 'internal server error' };
+	logger.error(
+		{
+			requestId: event.locals.requestId,
+			err: error,
+			method: event.request.method,
+			pathname: event.url.pathname
+		},
+		'Unhandled server error'
+	);
+	return { message: 'internal server error' };
 };

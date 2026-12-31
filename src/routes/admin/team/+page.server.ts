@@ -16,7 +16,10 @@ import { parseFormData } from '$lib/server/form';
 import { generatePassword } from '$lib/utils/generate-password';
 
 const AddSchema = z.object({
-	email: z.string().email('A valid email address is required').transform((v) => v.toLowerCase().trim())
+	email: z
+		.string()
+		.email('A valid email address is required')
+		.transform((v) => v.toLowerCase().trim())
 });
 
 export const load: PageServerLoad = async ({ locals }) => {
@@ -38,7 +41,10 @@ export const actions: Actions = {
 		const form = await request.formData();
 		const parsed = parseFormData(AddSchema, form);
 		if (!parsed.success) {
-			return fail(422, { action: 'add' as const, error: Object.values(parsed.errors)[0] ?? 'Invalid email' });
+			return fail(422, {
+				action: 'add' as const,
+				error: Object.values(parsed.errors)[0] ?? 'Invalid email'
+			});
 		}
 		const { email } = parsed.data;
 

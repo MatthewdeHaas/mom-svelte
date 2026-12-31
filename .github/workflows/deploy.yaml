@@ -40,7 +40,7 @@ name: Deploy
 
 on:
   workflow_run:
-    workflows: ["Release"]
+    workflows: ['Release']
     types: [completed]
     branches: [main]
   workflow_dispatch:
@@ -60,7 +60,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      actions: read   # `gh run list` to resolve the latest published Release
+      actions: read # `gh run list` to resolve the latest published Release
     # Only run on successful Release completions, OR manual dispatch.
     if: >
       github.event_name == 'workflow_dispatch' ||

@@ -19,9 +19,7 @@ async function probeDb(): Promise<string> {
 	try {
 		await Promise.race([
 			pool.query('SELECT 1'),
-			new Promise((_, reject) =>
-				setTimeout(() => reject(new Error('timeout')), DB_TIMEOUT_MS)
-			)
+			new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), DB_TIMEOUT_MS))
 		]);
 		return 'ok';
 	} catch (err) {
@@ -53,8 +51,5 @@ async function probeRust(): Promise<string> {
 export const GET: RequestHandler = async () => {
 	const [db, rust] = await Promise.all([probeDb(), probeRust()]);
 	const ok = db === 'ok' && rust === 'ok';
-	return json(
-		{ status: ok ? 'ok' : 'degraded', db, rust },
-		{ status: ok ? 200 : 503 }
-	);
+	return json({ status: ok ? 'ok' : 'degraded', db, rust }, { status: ok ? 200 : 503 });
 };
