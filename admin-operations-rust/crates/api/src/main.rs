@@ -27,10 +27,11 @@ async fn main() -> anyhow::Result<()> {
         None => serve().await,
         Some("migrate") => migrate_only().await,
         Some("seed-owner") => seed_owner_cmd().await,
+        Some("hash-password") => hash_password_cmd(),
         Some("seed-snapshot") => seed_snapshot_cmd().await,
         Some(other) => {
             eprintln!(
-                "unknown subcommand: {other}\nusage: api                       # serve\n       api migrate               # run migrations and exit\n       api seed-owner [--reset-password]   # password on stdin\n       api seed-snapshot [--dry-run]",
+                "unknown subcommand: {other}\nusage: api                       # serve\n       api migrate               # run migrations and exit\n       api seed-owner [--reset-password]   # password on stdin\n       api hash-password         # print a scrypt hash for a stdin password\n       api seed-snapshot [--dry-run]",
             );
             std::process::exit(2);
         }
@@ -305,4 +306,18 @@ impl Drop for EchoOff {
             .stdin(std::process::Stdio::inherit())
             .status();
     }
+}
+
+/// `api hash-password` — read the owner password (see `read_owner_password`)
+/// and print its Better Auth scrypt hash to stdout. No database or network.
+/// Prompts and diagnostics go to stderr, so stdout is only the hash.
+fn hash_password_cmd() -> anyhow::Result<()> {
+    let password = read_owner_password()?;
+    anyhow::ensure!(
+        password.chars().count() >= seed_owner::MIN_PASSWORD_CHARS,
+        "owner password must be at least {} characters",
+        seed_owner::MIN_PASSWORD_CHARS
+    );
+    println!("{}", seed_owner::hash_password(&password));
+    Ok(())
 }
