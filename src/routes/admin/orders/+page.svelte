@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
+	import { SvelteSet } from 'svelte/reactivity';
 	import type { PageData, ActionData } from './$types';
 	import type { OrderSource, OrderStatus } from '$lib/types';
 	import { goto } from '$app/navigation';
@@ -64,7 +66,7 @@
 	}
 
 	function toggleOrder(id: string) {
-		const next = new Set(selected);
+		const next = new SvelteSet(selected);
 		if (next.has(id)) next.delete(id);
 		else next.add(id);
 		selected = next;
@@ -86,6 +88,8 @@
 		const currentPerPage = $page.url.searchParams.get('per_page');
 		if (currentPerPage) params.set('per_page', currentPerPage);
 		selected = new Set();
+		// Relative query on the current page; resolve() rejects non-absolute paths.
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
 		goto(`?${params.toString()}`, { replaceState: true, keepFocus: true, noScroll: true });
 	}
 
@@ -171,7 +175,7 @@
 					</svg>
 				</summary>
 				<div class="multi-list">
-					{#each STATUS_OPTIONS as opt}
+					{#each STATUS_OPTIONS as opt (opt)}
 						<label class="check-row">
 							<input
 								type="checkbox"
@@ -209,7 +213,7 @@
 					</svg>
 				</summary>
 				<div class="multi-list">
-					{#each data.companies as company}
+					{#each data.companies as company (company.id)}
 						<label class="check-row">
 							<input
 								type="checkbox"
@@ -289,7 +293,7 @@
 					</svg>
 				</summary>
 				<div class="multi-list">
-					{#each SOURCE_OPTIONS as opt}
+					{#each SOURCE_OPTIONS as opt (opt)}
 						<label class="check-row">
 							<input
 								type="checkbox"
@@ -378,7 +382,7 @@
 				<span class="toggle-dot"></span>
 				{filters.include_inactive ? 'Hide deactivated' : 'Show deactivated'}
 			</button>
-			<a href="/admin/orders/new" class="import-btn">
+			<a href={resolve('/admin/orders/new')} class="import-btn">
 				<svg
 					width="14"
 					height="14"
@@ -391,7 +395,7 @@
 				</svg>
 				New order
 			</a>
-			<a href="/admin/orders/import" class="import-btn">
+			<a href={resolve('/admin/orders/import')} class="import-btn">
 				<svg
 					width="14"
 					height="14"
@@ -453,7 +457,7 @@
 						};
 					}}
 				>
-					{#each [...selected] as id}
+					{#each [...selected] as id (id)}
 						<input type="hidden" name="order_id" value={id} />
 					{/each}
 					<input type="hidden" name="target_status" value={bulkTarget} />
@@ -507,7 +511,7 @@
 							};
 						}}
 					>
-						{#each [...selected] as id}
+						{#each [...selected] as id (id)}
 							<input type="hidden" name="order_id" value={id} />
 						{/each}
 						<input type="hidden" name="active" value="true" />
@@ -571,11 +575,11 @@
 						</tr>
 					</thead>
 					<tbody>
-						{#each data.orders as order}
+						{#each data.orders as order (order.id)}
 							{@const status = statusConfig[order.status]}
 							<tr
 								class:row-inactive={!order.active}
-								onclick={() => goto(`/admin/orders/${order.id}`)}
+								onclick={() => goto(resolve('/admin/orders/[id]', { id: order.id }))}
 								style="cursor: pointer;"
 							>
 								<td class="cb-cell" onclick={(e) => e.stopPropagation()}>
@@ -656,7 +660,7 @@
 					};
 				}}
 			>
-				{#each [...selected] as id}
+				{#each [...selected] as id (id)}
 					<input type="hidden" name="order_id" value={id} />
 				{/each}
 				<input type="hidden" name="active" value="false" />

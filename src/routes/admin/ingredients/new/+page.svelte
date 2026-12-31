@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
+	import { SvelteSet } from 'svelte/reactivity';
 	import type { PageData, ActionData } from './$types';
 	import { enhance } from '$app/forms';
 
@@ -8,17 +10,17 @@
 	let selected = $state<Set<string>>(new Set());
 
 	$effect(() => {
-		selected = new Set(form?.values?.allergenIds ?? []);
+		selected = new SvelteSet(form?.values?.allergenIds ?? []);
 	});
 
 	function toggleAllergen(id: string) {
 		if (selected.has(id)) selected.delete(id);
 		else selected.add(id);
-		selected = new Set(selected); // trigger reactivity
+		selected = new SvelteSet(selected); // trigger reactivity
 	}
 </script>
 
-<a href="/admin/ingredients" class="back-link">
+<a href={resolve('/admin/ingredients')} class="back-link">
 	<svg
 		width="14"
 		height="14"
@@ -48,7 +50,7 @@
 
 	<form method="POST" use:enhance>
 		<!-- Hidden inputs for selected allergens -->
-		{#each [...selected] as id}
+		{#each [...selected] as id (id)}
 			<input type="hidden" name="allergen_ids" value={id} />
 		{/each}
 
@@ -76,7 +78,7 @@
 					<p class="no-allergens">No allergens configured yet.</p>
 				{:else}
 					<div class="pill-group">
-						{#each data.allergens as allergen}
+						{#each data.allergens as allergen (allergen.id)}
 							<button
 								type="button"
 								class="pill-toggle"
@@ -92,7 +94,7 @@
 		</div>
 
 		<div class="card-footer">
-			<a href="/admin/ingredients" class="btn btn-ghost">Cancel</a>
+			<a href={resolve('/admin/ingredients')} class="btn btn-ghost">Cancel</a>
 			<button type="submit" class="btn btn-primary">Create ingredient</button>
 		</div>
 	</form>

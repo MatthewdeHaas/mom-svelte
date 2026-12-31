@@ -26,7 +26,7 @@
 
 <p class="section-title">Next 5 upcoming orders</p>
 <div class="order-list">
-	{#each data.upcoming as order}
+	{#each data.upcoming as order (order.id)}
 		<div class="order-row">
 			<div>
 				<div class="order-recipe">{order.recipe_name ?? 'Custom order'}</div>

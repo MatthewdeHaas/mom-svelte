@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import type { PageData } from './$types';
 
 	const { data }: { data: PageData } = $props();
@@ -33,11 +34,11 @@
 		</p>
 	</div>
 {:else}
-	{#each byDate as day}
+	{#each byDate as day (day.date)}
 		<div class="day-group">
 			<p class="day-label">{day.dayLabel}</p>
 			<div class="slot-grid">
-				{#each day.slots as slot}
+				{#each day.slots as slot (slot.menuRecipeId)}
 					<div class="slot-card" class:ordered={slot.alreadyOrdered}>
 						<div class="slot-info">
 							<p class="recipe-name">{slot.recipeName}</p>
@@ -49,7 +50,9 @@
 							<span class="ordered-tag">✓ Ordered</span>
 						{:else}
 							<a
-								href="/client/orders/new?menu_recipe_id={slot.menuRecipeId}&serving_date={day.date}&recipe_name={encodeURIComponent(
+								href="{resolve(
+									'/client/orders/new'
+								)}?menu_recipe_id={slot.menuRecipeId}&serving_date={day.date}&recipe_name={encodeURIComponent(
 									slot.recipeName
 								)}&meal_category={encodeURIComponent(slot.mealCategory)}"
 								class="btn"

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
 	import { authClient } from '$lib/auth-client';
 
@@ -20,7 +21,7 @@
 		// fields), so we cast through unknown to read the admin-plugin role.
 		const session = await authClient.getSession();
 		const role = (session.data?.user as { role?: string } | undefined)?.role;
-		goto(role === 'admin' ? '/admin/dashboard' : '/client');
+		goto(role === 'admin' ? resolve('/admin/dashboard') : resolve('/client'));
 	}
 
 	async function handlePassword(e: SubmitEvent) {

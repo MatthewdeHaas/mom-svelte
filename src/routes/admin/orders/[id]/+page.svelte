@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import type { PageData, ActionData } from './$types';
 	import { enhance } from '$app/forms';
 
@@ -46,7 +47,7 @@
 	});
 </script>
 
-<a href="/admin/orders" class="back-link">
+<a href={resolve('/admin/orders')} class="back-link">
 	<svg
 		width="14"
 		height="14"
@@ -146,7 +147,7 @@
 								class:error={form?.errors?.meal_category}
 								disabled={isTerminal}
 							>
-								{#each MEAL_CATEGORIES as cat}
+								{#each MEAL_CATEGORIES as cat (cat)}
 									<option
 										value={cat}
 										selected={(form?.values?.meal_category ?? data.order.meal_category) === cat}

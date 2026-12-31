@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import type { PageData, ActionData } from './$types';
 	import { enhance } from '$app/forms';
 	import SearchSelect from '$lib/components/search-select.svelte';
@@ -61,7 +62,7 @@
 	});
 </script>
 
-<a href="/admin/orders" class="back-link">← Orders</a>
+<a href={resolve('/admin/orders')} class="back-link">← Orders</a>
 
 <div class="page-head">
 	<div>
@@ -230,7 +231,7 @@
 					<div class="field">
 						<span class="label">Storage</span>
 						<div class="segmented" role="group" aria-label="Storage">
-							{#each STORAGE_OPTIONS as opt}
+							{#each STORAGE_OPTIONS as opt (opt)}
 								<button
 									type="button"
 									aria-pressed={storage === opt.value}
@@ -243,7 +244,7 @@
 					<div class="field">
 						<span class="label">Starting status</span>
 						<div class="segmented" role="group" aria-label="Starting status">
-							{#each STATUS_OPTIONS as opt}
+							{#each STATUS_OPTIONS as opt (opt)}
 								<button
 									type="button"
 									aria-pressed={status === opt.value}
@@ -282,7 +283,7 @@
 				{summary}
 			</p>
 			<div class="actions">
-				<a href="/admin/orders" class="btn btn-ghost">Cancel</a>
+				<a href={resolve('/admin/orders')} class="btn btn-ghost">Cancel</a>
 				<button type="submit" class="btn btn-primary" disabled={submitting}>
 					{submitting ? 'Creating…' : 'Create order'}
 				</button>

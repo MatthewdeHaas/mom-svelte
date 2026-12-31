@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	// Single scrollable help page. All content is static — no load data,
 	// no form actions, no reactivity. The TOC on the left is a simple
 	// list of in-page anchors (no scroll-spy): the admin opens this
@@ -91,8 +92,8 @@
 		</ul>
 		<p>
 			When a Recipe uses an Ingredient tagged with an allergen that one of its eaters is sensitive
-			to, the console flags the conflict. Edit the catalog from <a href="/admin/allergens"
-				>Allergens</a
+			to, the console flags the conflict. Edit the catalog from <a
+				href={resolve('/admin/allergens')}>Allergens</a
 			>. Common entries: <code>Dairy</code>, <code>Gluten</code>, <code>Egg</code>,
 			<code>Peanuts</code>, <code>Tree Nuts</code>, <code>Soy</code>, <code>Shellfish</code>,
 			<code>Fish</code>.
@@ -109,8 +110,9 @@
 			and the recipe inherits.
 		</p>
 		<p>
-			Create recipes one at a time from <a href="/admin/recipes">Recipes</a>, or import a batch from
-			a spreadsheet at <a href="/admin/recipes/new">Recipes → New → Import from spreadsheet</a>. The
+			Create recipes one at a time from <a href={resolve('/admin/recipes')}>Recipes</a>, or import a
+			batch from a spreadsheet at
+			<a href={resolve('/admin/recipes/new')}>Recipes → New → Import from spreadsheet</a>. The
 			import format is covered in <a href="#importing">Importing</a>.
 		</p>
 
@@ -140,15 +142,15 @@
 			down by individual eaters; the production sheet aggregates those into bulk lines before
 			import.
 		</p>
-		<p>Browse and edit orders at <a href="/admin/orders">Orders</a>.</p>
+		<p>Browse and edit orders at <a href={resolve('/admin/orders')}>Orders</a>.</p>
 
 		<h2 id="importing">Importing</h2>
 
 		<h3>Weekly orders spreadsheet</h3>
 		<p>
-			Upload at <a href="/admin/orders">Orders → Import</a>. The sheet is the admin's "WS 26 Master
-			Prod Sheet" shape — one row per order, with columns for Customer, Recipe, Serving Date,
-			Shipment Date, Meal, Order Amount, Portion Size, Day, Storage.
+			Upload at <a href={resolve('/admin/orders')}>Orders → Import</a>. The sheet is the admin's "WS
+			26 Master Prod Sheet" shape — one row per order, with columns for Customer, Recipe, Serving
+			Date, Shipment Date, Meal, Order Amount, Portion Size, Day, Storage.
 		</p>
 		<p>
 			<strong>Placeholder rows.</strong> If a row's <code>Order Amount</code> is literally
@@ -161,8 +163,8 @@
 
 		<h3>Recipes spreadsheet</h3>
 		<p>
-			Upload at <a href="/admin/recipes/new">Recipes → New → Import from spreadsheet</a>. The sheet
-			has one row per <em>ingredient</em>; rows that share a Recipe name form one recipe.
+			Upload at <a href={resolve('/admin/recipes/new')}>Recipes → New → Import from spreadsheet</a>.
+			The sheet has one row per <em>ingredient</em>; rows that share a Recipe name form one recipe.
 		</p>
 		<table class="spec">
 			<thead>
@@ -198,9 +200,10 @@
 			</tbody>
 		</table>
 		<p>
-			The console ships an empty <a href="/admin/recipes/new/template">template download</a> on the import
-			page. Use it as the base — the parser matches on header text, so renaming or reordering columns
-			is safe but typos are not.
+			The console ships an empty <a href={resolve('/admin/recipes/new/template')}
+				>template download</a
+			> on the import page. Use it as the base — the parser matches on header text, so renaming or reordering
+			columns is safe but typos are not.
 		</p>
 
 		<h3>Warnings vs errors</h3>

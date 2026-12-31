@@ -1,11 +1,12 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import type { ActionData } from './$types';
 	import { enhance } from '$app/forms';
 
 	const { form }: { form: ActionData } = $props();
 </script>
 
-<a href="/admin/menus" class="back-link">
+<a href={resolve('/admin/menus')} class="back-link">
 	<svg
 		width="14"
 		height="14"
@@ -96,7 +97,7 @@
 		</div>
 
 		<div class="card-footer">
-			<a href="/admin/menus" class="btn btn-ghost">Cancel</a>
+			<a href={resolve('/admin/menus')} class="btn btn-ghost">Cancel</a>
 			<button type="submit" class="btn btn-primary">Create and assign recipes →</button>
 		</div>
 	</form>

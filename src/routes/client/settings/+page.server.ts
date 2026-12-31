@@ -22,7 +22,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 };
 
 export const actions: Actions = {
-	update: async ({ request, locals }) => {
+	update: async ({ request }) => {
 		const form = await request.formData();
 		const parsed = parseFormData(UpdateProfileSchema, form);
 

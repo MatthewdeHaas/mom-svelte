@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { enhance } from '$app/forms';
 	import type { PageData, ActionData } from './$types';
 
@@ -6,8 +7,9 @@
 
 	const person = $derived(data.person);
 
-	// svelte-ignore state_referenced_locally — intentional one-time capture; $effect below
-	// handles re-sync on navigation to a different person
+	// Intentional one-time capture; the $effect below handles re-sync on navigation
+	// to a different person.
+	// svelte-ignore state_referenced_locally
 	let nameValue = $state(data.person.name);
 	// svelte-ignore state_referenced_locally
 	let trackedPersonId = data.person.id;
@@ -28,7 +30,7 @@
 	);
 </script>
 
-<a href="/client/roster" class="back-link">
+<a href={resolve('/client/roster')} class="back-link">
 	<svg
 		width="14"
 		height="14"
@@ -118,7 +120,7 @@
 					<div class="field">
 						<span class="field-label">Allergens</span>
 						<div class="allergen-grid">
-							{#each data.allAllergens as allergen}
+							{#each data.allAllergens as allergen (allergen.id)}
 								<label class="allergen-check">
 									<input
 										type="checkbox"
@@ -183,7 +185,7 @@
 				<p style="font-size:13px;color:#B8AEB3;">None recorded</p>
 			{:else}
 				<div style="display:flex;flex-wrap:wrap;gap:6px;">
-					{#each person.allergen as a}
+					{#each person.allergen as a (a.id)}
 						<span
 							style="padding:3px 10px;background:#FEF3C7;border:1px solid #FDE68A;border-radius:20px;font-size:12px;font-weight:500;color:#92400E;"
 						>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { enhance } from '$app/forms';
 	import type { PageData, ActionData } from './$types';
 
@@ -30,7 +31,7 @@
 	}
 </script>
 
-<a href="/client/menu" class="back-link">
+<a href={resolve('/client/menu')} class="back-link">
 	<svg
 		width="14"
 		height="14"
@@ -128,7 +129,7 @@
 		</div>
 
 		<div class="card-footer">
-			<a href="/client/menu" class="btn btn-ghost">Cancel</a>
+			<a href={resolve('/client/menu')} class="btn btn-ghost">Cancel</a>
 			<button type="submit" class="btn btn-primary">Confirm order</button>
 		</div>
 	</form>

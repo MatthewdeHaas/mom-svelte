@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { enhance } from '$app/forms';
 	import type { PageData, ActionData } from './$types';
 
@@ -41,13 +42,13 @@
 {#if activePersons.length > 0}
 	<p class="section-label">{activePersons.length} active</p>
 	<div class="person-list">
-		{#each activePersons as person}
-			<a href="/client/roster/{person.id}" class="person-row">
+		{#each activePersons as person (person.id)}
+			<a href={resolve('/client/roster/[id]', { id: person.id })} class="person-row">
 				<div>
 					<p class="person-name">{person.name}</p>
 					{#if person.allergen.length > 0}
 						<div class="allergen-list" style="margin-top: 4px;">
-							{#each person.allergen as a}
+							{#each person.allergen as a (a.id)}
 								<span class="allergen-tag">{a.name}</span>
 							{/each}
 						</div>
@@ -80,8 +81,11 @@
 			{inactivePersons.length} inactive ▸
 		</summary>
 		<div class="person-list" style="margin-top:10px;">
-			{#each inactivePersons as person}
-				<a href="/client/roster/{person.id}" class="person-row person-inactive">
+			{#each inactivePersons as person (person.id)}
+				<a
+					href={resolve('/client/roster/[id]', { id: person.id })}
+					class="person-row person-inactive"
+				>
 					<p class="person-name">{person.name}</p>
 					<svg
 						class="chevron"

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import type { PageData, ActionData } from './$types';
 	import { enhance } from '$app/forms';
 
@@ -35,9 +36,7 @@
 	const filteredRecipes = $derived(
 		recipeSearch.trim().length === 0
 			? data.recipes
-			: data.recipes.filter((r: any) =>
-					r.name.toLowerCase().includes(recipeSearch.trim().toLowerCase())
-				)
+			: data.recipes.filter((r) => r.name.toLowerCase().includes(recipeSearch.trim().toLowerCase()))
 	);
 
 	function openPanel(
@@ -69,7 +68,7 @@
 	function getSlot(week: number, day: string, meal: string) {
 		return (
 			data.slots.find(
-				(s: any) =>
+				(s) =>
 					s.cycle_week === week &&
 					s.day_of_week === day &&
 					s.meal_category.toLowerCase() === meal.toLowerCase()
@@ -94,7 +93,7 @@
 	});
 </script>
 
-<a href="/admin/menus" class="back-link">
+<a href={resolve('/admin/menus')} class="back-link">
 	<svg
 		width="14"
 		height="14"
@@ -260,7 +259,7 @@
 <!-- Cycle grid card -->
 <div class="card">
 	<div class="week-tabs">
-		{#each [1, 2, 3, 4] as week}
+		{#each [1, 2, 3, 4] as week (week)}
 			<button
 				class="week-tab"
 				class:active={activeWeek === week}
@@ -277,16 +276,16 @@
 			<thead>
 				<tr>
 					<th class="meal-header"></th>
-					{#each DAYS as day}
+					{#each DAYS as day (day)}
 						<th>{day.label}</th>
 					{/each}
 				</tr>
 			</thead>
 			<tbody>
-				{#each MEAL_CATEGORIES as meal}
+				{#each MEAL_CATEGORIES as meal (meal)}
 					<tr>
 						<td class="meal-label">{meal}</td>
-						{#each DAYS as day}
+						{#each DAYS as day (day)}
 							{@const slot = getSlot(activeWeek, day.value, meal)}
 							<td>
 								{#if slot}
@@ -361,7 +360,6 @@
 
 <!-- Slide-over overlay -->
 {#if panelOpen && panelTarget}
-	<!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
 	<div class="overlay" onclick={closePanel} role="presentation"></div>
 
 	<div class="panel">
@@ -418,7 +416,7 @@
 			{#if filteredRecipes.length === 0}
 				<div class="no-results">No recipes match "{recipeSearch}"</div>
 			{:else}
-				{#each filteredRecipes as recipe}
+				{#each filteredRecipes as recipe (recipe.id)}
 					{@const isCurrent = recipe.id === panelTarget.current_recipe_id}
 					<form method="POST" action="?/assignSlot" use:enhance class="panel-assign-form">
 						<input type="hidden" name="cycle_week" value={panelTarget.cycle_week} />

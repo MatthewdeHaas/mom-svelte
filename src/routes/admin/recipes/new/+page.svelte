@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import type { ActionData } from './$types';
 	import type { ImportRowError } from '$lib/types';
 	import { enhance } from '$app/forms';
@@ -31,14 +32,24 @@
 		}
 	}
 
+	const formRecord = $derived(form as Record<string, unknown> | null | undefined);
 	const parseErrors = $derived(
-		(form as any)?.parseErrors as
+		formRecord?.parseErrors as
 			| Array<{ row: number; field: string; message: string; raw_value: string }>
 			| undefined
 	);
-	const warnings = $derived((form as any)?.warnings as ImportRowError[] | undefined);
-	const importResult = $derived((form as any)?.result);
-	const importError = $derived((form as any)?.importError as string | undefined);
+	const warnings = $derived(formRecord?.warnings as ImportRowError[] | undefined);
+	const importResult = $derived(
+		formRecord?.result as
+			| {
+					rows_processed: number;
+					recipes_created: number;
+					recipes_updated: number;
+					ingredients_created: number;
+			  }
+			| undefined
+	);
+	const importError = $derived(formRecord?.importError as string | undefined);
 
 	function handleProceedAnyway() {
 		confirmed = true;
@@ -47,7 +58,7 @@
 	}
 </script>
 
-<a href="/admin/recipes" class="back-link">
+<a href={resolve('/admin/recipes')} class="back-link">
 	<svg
 		width="14"
 		height="14"
@@ -92,7 +103,7 @@
 				</div>
 			</div>
 			<div class="card-footer">
-				<a href="/admin/recipes" class="btn btn-ghost">Cancel</a>
+				<a href={resolve('/admin/recipes')} class="btn btn-ghost">Cancel</a>
 				<button type="submit" class="btn btn-primary">Create and add ingredients →</button>
 			</div>
 		</form>
@@ -108,7 +119,7 @@
 					<p class="card-title">Import from spreadsheet</p>
 					<p class="card-sub">Upload an .xlsx file to bulk-import recipes and ingredients</p>
 				</div>
-				<a href="/admin/recipes/new/template" class="template-link" download>
+				<a href={resolve('/admin/recipes/new/template')} class="template-link" download>
 					<svg
 						width="12"
 						height="12"
@@ -195,7 +206,7 @@
 								<tr><th>Row</th><th>Your ingredient</th><th>Existing match</th><th>Score</th></tr>
 							</thead>
 							<tbody>
-								{#each warnings as w}
+								{#each warnings as w, i (i)}
 									<tr>
 										<td class="mono">{w.row}</td>
 										<td><strong>{w.raw_value}</strong></td>
@@ -228,7 +239,7 @@
 								<tr><th>Row</th><th>Field</th><th>Error</th><th>Raw value</th></tr>
 							</thead>
 							<tbody>
-								{#each parseErrors as err}
+								{#each parseErrors as err, i (i)}
 									<tr>
 										<td class="mono">{err.row}</td>
 										<td class="mono">{err.field}</td>

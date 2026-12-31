@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import type { PageData, ActionData } from './$types';
 	import { enhance } from '$app/forms';
 	import IngredientPicker from '$lib/components/ingredient-picker.svelte';
@@ -43,7 +44,7 @@
 	});
 </script>
 
-<a href="/admin/recipes" class="back-link">
+<a href={resolve('/admin/recipes')} class="back-link">
 	<svg
 		width="14"
 		height="14"
@@ -239,7 +240,7 @@
 					</td>
 				</tr>
 			{:else}
-				{#each data.recipe.ingredients as ing}
+				{#each data.recipe.ingredients as ing (ing.ingredient_id)}
 					<tr>
 						<td style="font-weight: 500;">{ing.name}</td>
 						<td class="td-muted">{ing.amount}</td>
@@ -306,7 +307,7 @@
 							bind:value={addUnit}
 						>
 							<option value="">Unit…</option>
-							{#each COMMON_UNITS as unit}
+							{#each COMMON_UNITS as unit (unit)}
 								<option value={unit}>{unit}</option>
 							{/each}
 						</select>

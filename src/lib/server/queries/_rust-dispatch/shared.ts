@@ -21,13 +21,6 @@ async function apiClient(): Promise<ApiClient> {
 
 // Lazy logger too — `$lib/server/logger` imports `$app/environment`, which
 // vitest can't resolve. Loading it on demand keeps the test loader happy.
-type Logger = (typeof import('$lib/server/logger'))['default'];
-let _logger: Logger | undefined;
-async function logger(): Promise<Logger> {
-	if (!_logger) _logger = (await import('$lib/server/logger')).default;
-	return _logger;
-}
-
 /** Lazy proxy for `internalFetch`. Dispatchers in sibling files import this. */
 export async function internalFetch(
 	...args: Parameters<ApiClient['internalFetch']>

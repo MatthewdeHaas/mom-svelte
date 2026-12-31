@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	// No data needed — pure marketing page
 </script>
 
@@ -20,7 +21,7 @@
 <nav
 	class="sticky top-0 z-50 flex h-[60px] items-center justify-between border-b border-[#E8E0D6] bg-[#FAF8F4]/90 px-6 backdrop-blur-md md:px-16"
 >
-	<a href="/" class="flex items-center gap-2.5 no-underline">
+	<a href={resolve('/')} class="flex items-center gap-2.5 no-underline">
 		<img src="/mom-logo.svg" alt="Meals on the Move" class="size-18" />
 		<span class="text-[13.5px] font-semibold tracking-tight text-[#2C1F24]">Meals on the Move</span>
 	</a>
@@ -84,7 +85,7 @@
 				>All meals are</span
 			>
 			<div class="flex flex-wrap gap-2">
-				{#each ['Peanut free', 'Tree nut free', 'Sesame free', 'Shellfish free'] as tag}
+				{#each ['Peanut free', 'Tree nut free', 'Sesame free', 'Shellfish free'] as tag (tag)}
 					<span
 						class="rounded-full border border-white/15 px-2.5 py-1 text-[12px] font-medium text-white/60"
 						>{tag}</span
@@ -98,7 +99,7 @@
 <!-- Pillars -->
 <div class="border-y border-[#E8E0D6] bg-[#F0EBE3]">
 	<div class="mx-auto grid max-w-5xl grid-cols-2 md:grid-cols-4">
-		{#each [{ icon: 'heart', label: 'Great tasting meals' }, { icon: 'clock', label: 'Cooked fresh & delivered same day' }, { icon: 'pin', label: 'Produced locally in Toronto' }, { icon: 'temp', label: 'Available hot or chilled' }] as pillar, i}
+		{#each [{ icon: 'heart', label: 'Great tasting meals' }, { icon: 'clock', label: 'Cooked fresh & delivered same day' }, { icon: 'pin', label: 'Produced locally in Toronto' }, { icon: 'temp', label: 'Available hot or chilled' }] as pillar, i (pillar.label)}
 			<div class="px-6 py-7 {i < 3 ? 'border-r border-[#E8E0D6]' : ''} flex flex-col gap-3">
 				<div class="flex h-9 w-9 items-center justify-center rounded-[9px] bg-[#F5DCE4]">
 					{#if pillar.icon === 'heart'}
@@ -186,7 +187,7 @@
 
 		<!-- Pull stats -->
 		<div class="flex flex-col divide-y divide-[#E8E0D6] border-l-2 border-[#F5DCE4] pl-10">
-			{#each [{ num: 'Same', numEm: 'day', label: 'Fresh delivery, every order', sub: 'Cooked each morning and delivered by mealtime — never reheated from frozen.' }, { num: '4', numEm: 'free', label: 'Allergens excluded from every meal', sub: 'Peanut, tree nut, sesame, and shellfish — strict protocols across every recipe, every day.' }, { num: 'Local', numEm: 'kitchen', label: 'Toronto-based production', sub: '105 Vanderhoof Ave, Unit 8 — made in Ontario, delivered across Ontario.' }] as stat}
+			{#each [{ num: 'Same', numEm: 'day', label: 'Fresh delivery, every order', sub: 'Cooked each morning and delivered by mealtime — never reheated from frozen.' }, { num: '4', numEm: 'free', label: 'Allergens excluded from every meal', sub: 'Peanut, tree nut, sesame, and shellfish — strict protocols across every recipe, every day.' }, { num: 'Local', numEm: 'kitchen', label: 'Toronto-based production', sub: '105 Vanderhoof Ave, Unit 8 — made in Ontario, delivered across Ontario.' }] as stat (stat.label)}
 				<div class="py-7">
 					<div
 						class="mb-1.5 font-['Playfair_Display'] text-4xl leading-none font-semibold tracking-tight text-[#2E1521] md:text-5xl"
@@ -216,7 +217,7 @@
 		</div>
 
 		<div class="grid grid-cols-1 gap-5 md:grid-cols-3">
-			{#each [{ icon: 'people', name: 'Childcare', desc: "We provide nutritious, age-appropriate meals and snacks for childcare centres and daycares. Our menus are designed with children's developmental nutritional needs in mind, and every meal leaves your kitchen staff free to focus on the children in their care.", tags: ['Breakfast', 'Lunch', 'Snacks', 'Dietary accommodations'] }, { icon: 'home', name: 'Residential Care', desc: 'For long-term care homes and assisted living facilities, we offer full-day meal programmes tailored to the dietary and textural requirements of older adults. Consistent quality, reliable delivery, and menus that residents look forward to.', tags: ['Full-day programmes', 'Texture-modified', 'Soft diets', 'Allergen managed'] }, { icon: 'pulse', name: 'Healthcare', desc: 'We support hospitals, clinics, and outpatient facilities with fresh meal options for patients and staff. Our kitchen is experienced in accommodating complex dietary profiles, and we work with your nutrition team to ensure meals align with care plans.', tags: ['Patient meals', 'Staff catering', 'Therapeutic diets', 'Vegan & vegetarian'] }] as sector}
+			{#each [{ icon: 'people', name: 'Childcare', desc: "We provide nutritious, age-appropriate meals and snacks for childcare centres and daycares. Our menus are designed with children's developmental nutritional needs in mind, and every meal leaves your kitchen staff free to focus on the children in their care.", tags: ['Breakfast', 'Lunch', 'Snacks', 'Dietary accommodations'] }, { icon: 'home', name: 'Residential Care', desc: 'For long-term care homes and assisted living facilities, we offer full-day meal programmes tailored to the dietary and textural requirements of older adults. Consistent quality, reliable delivery, and menus that residents look forward to.', tags: ['Full-day programmes', 'Texture-modified', 'Soft diets', 'Allergen managed'] }, { icon: 'pulse', name: 'Healthcare', desc: 'We support hospitals, clinics, and outpatient facilities with fresh meal options for patients and staff. Our kitchen is experienced in accommodating complex dietary profiles, and we work with your nutrition team to ensure meals align with care plans.', tags: ['Patient meals', 'Staff catering', 'Therapeutic diets', 'Vegan & vegetarian'] }] as sector (sector.name)}
 				<div
 					class="flex flex-col gap-3.5 rounded-2xl border border-[#E8E0D6] bg-white p-8 transition-all hover:border-[#C9718A] hover:shadow-[0_4px_20px_rgba(201,113,138,0.1)]"
 				>
@@ -260,7 +261,7 @@
 					</p>
 					<p class="flex-1 text-[14px] leading-relaxed font-light text-[#7A6670]">{sector.desc}</p>
 					<div class="mt-1 flex flex-wrap gap-1.5">
-						{#each sector.tags as tag}
+						{#each sector.tags as tag (tag)}
 							<span
 								class="rounded-full bg-[#F0EBE3] px-2.5 py-0.5 text-[12px] font-medium text-[#7A6670]"
 								>{tag}</span
@@ -293,7 +294,7 @@
 				organisation does best — caring for people. We take that burden off your hands entirely.
 			</p>
 			<div class="flex flex-col gap-5">
-				{#each [{ title: 'No kitchen overhead.', body: 'No staffing, no equipment, no procurement headaches. We handle it all.' }, { title: 'Consistent quality, every day.', body: 'Same kitchen, same standards — your residents and children get a reliable mealtime experience.' }, { title: 'Flexible and responsive.', body: "Menus adapt to your population's needs. Dietary changes, seasonal updates, and special occasions are all accommodated." }, { title: 'Allergen accountability.', body: 'Every meal produced under strict allergen protocols. Full transparency on ingredients and preparation.' }] as point}
+				{#each [{ title: 'No kitchen overhead.', body: 'No staffing, no equipment, no procurement headaches. We handle it all.' }, { title: 'Consistent quality, every day.', body: 'Same kitchen, same standards — your residents and children get a reliable mealtime experience.' }, { title: 'Flexible and responsive.', body: "Menus adapt to your population's needs. Dietary changes, seasonal updates, and special occasions are all accommodated." }, { title: 'Allergen accountability.', body: 'Every meal produced under strict allergen protocols. Full transparency on ingredients and preparation.' }] as point (point.title)}
 					<div class="flex items-start gap-3.5">
 						<div class="mt-2 h-2 w-2 flex-shrink-0 rounded-full bg-[#C9718A]"></div>
 						<p class="text-[14.5px] leading-relaxed font-light text-white/70">
@@ -357,7 +358,7 @@
 		</div>
 
 		<div class="grid grid-cols-1 gap-4 md:grid-cols-3">
-			{#each [{ role: 'Sales', name: 'Brad McKay', phone: '613-863-1613', phoneHref: 'tel:+16138631613', email: 'brad@mealsonthemove.ca' }, { role: 'Sales', name: 'Samantha King', phone: '647-299-8291', phoneHref: 'tel:+16472998291', email: 'sam@mealsonthemove.ca' }] as contact}
+			{#each [{ role: 'Sales', name: 'Brad McKay', phone: '613-863-1613', phoneHref: 'tel:+16138631613', email: 'brad@mealsonthemove.ca' }, { role: 'Sales', name: 'Samantha King', phone: '647-299-8291', phoneHref: 'tel:+16472998291', email: 'sam@mealsonthemove.ca' }] as contact (contact.email)}
 				<div
 					class="flex flex-col gap-1.5 rounded-xl border border-[#E8E0D6] bg-white p-7 transition-colors hover:border-[#C9718A]"
 				>
@@ -367,6 +368,7 @@
 					<div class="mb-2 font-['Playfair_Display'] text-xl font-semibold text-[#2C1F24]">
 						{contact.name}
 					</div>
+					<!-- eslint-disable svelte/no-navigation-without-resolve -->
 					<a
 						href={contact.phoneHref}
 						class="flex items-center gap-2 text-[13.5px] text-[#7A6670] no-underline transition-colors hover:text-[#2C1F24]"
@@ -383,6 +385,7 @@
 						>
 						{contact.phone}
 					</a>
+					<!-- eslint-enable svelte/no-navigation-without-resolve -->
 					<a
 						href="mailto:{contact.email}"
 						class="flex items-center gap-2 text-[13.5px] text-[#7A6670] no-underline transition-colors hover:text-[#2C1F24]"
@@ -435,7 +438,7 @@
 	class="flex flex-wrap items-center justify-between gap-3 border-t border-white/6 bg-[#2E1521] px-6 py-8 md:px-16"
 >
 	<div class="flex flex-col gap-1">
-		<a href="/" class="flex items-center gap-2 no-underline">
+		<a href={resolve('/')} class="flex items-center gap-2 no-underline">
 			<img src="/mom-logo.svg" alt="" class="size-12" />
 			<span class="text-[13px] font-semibold text-white/80">Meals on the Move</span>
 		</a>
