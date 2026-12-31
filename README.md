@@ -41,7 +41,7 @@ Values `.env` needs for local development:
 | `INTERNAL_AUTH_SECRET` | at least 32 bytes; the same value is read by both services |
 | `RUST_API_URL` | `http://localhost:8080` |
 | `OWNER_EMAIL` | the admin's email address |
-| `OWNER_INITIAL_PASSWORD` | at least 10 characters |
+| `OWNER_INITIAL_PASSWORD` (local only) | at least 10 characters |
 | `POSTGRES_USER`, `POSTGRES_DB` | used by `pg-dev`; the example file uses `postgres` and `meals_dev` |
 
 `RESEND_API_KEY` and `EMAIL_FROM` are only needed to send email (magic links,
@@ -69,9 +69,9 @@ Three processes run during development:
 3. **Run migrations** with `api migrate`. The Rust API owns the schema, and
    the migrations are embedded in the binary. A fresh database gets every
    table here, so the later steps can rely on them.
-4. **Seed the owner** with `api seed-owner --reset-password`. This creates
-   the user from `OWNER_EMAIL` and sets their password to
-   `OWNER_INITIAL_PASSWORD`. Locally, the password always follows `.env`.
+4. **Seed the owner** with `api seed-owner --reset-password`. It creates the
+   user from `OWNER_EMAIL` and reads the password from stdin. `up.sh` pipes
+   `OWNER_INITIAL_PASSWORD` in locally. Production uses a prompt instead.
 5. **Start the Rust API** in the background, on port 8080. Its log is
    `admin-operations-rust/.rust-api.log`.
 6. **Seed companies and recipes** from `data/` (`scripts/seed-data.sh`),
