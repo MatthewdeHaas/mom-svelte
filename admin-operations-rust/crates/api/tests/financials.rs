@@ -592,3 +592,33 @@ async fn client_cannot_read_invoice_even_for_own_company(pool: PgPool) {
 fn _assert_chrono() {
     let _ = Utc::now();
 }
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn invoice_excludes_deactivated_orders(pool: PgPool) {
+    // A deactivated (soft-deleted) confirmed order must not be billed.
+    let c = seed_company(&pool, "InvoiceSoftDelete").await;
+    let r = seed_recipe(&pool, "SoftDeleteMeal", Some(10.00)).await;
+    seed_order(&pool, c, r, "confirmed", 3.0, date(2026, 6, 10)).await;
+    let gone = seed_order(&pool, c, r, "confirmed", 7.0, date(2026, 6, 12)).await;
+    db::queries::orders::set_active_batch(&pool, &[gone], false)
+        .await
+        .expect("deactivate");
+
+    let user = seed_user(&pool).await;
+    let server = spawn_server(pool).await;
+
+    let inv: InvoiceSummary = decode_ok(
+        get_admin(
+            &server,
+            &user.id,
+            &format!("/api/financials/invoice?company_id={c}&from=2026-06-01&to=2026-06-30"),
+        )
+        .await,
+    )
+    .await;
+    assert_eq!(inv.line_items.len(), 1);
+    assert_eq!(inv.line_items[0].amount, 3.0);
+    assert_eq!(inv.subtotal, 30.00);
+
+    server.stop().await;
+}
