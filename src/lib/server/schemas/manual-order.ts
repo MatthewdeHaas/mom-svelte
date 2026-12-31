@@ -1,8 +1,5 @@
 import { z } from 'zod';
 
-/** Upper bound on identical orders created by one submit. */
-export const MAX_ORDER_QUANTITY = 50;
-
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick a valid date');
 
 /** Optional numeric form field: blank becomes null, anything else must parse. */
@@ -24,11 +21,7 @@ const optionalNumber = (label: string, opts: { int?: boolean; min?: number; max?
       { message: `${label} is out of range` },
     );
 
-/**
- * Manual admin order. `quantity` creates that many identical orders for the
- * chosen company, which is how one submit covers several deliveries of the
- * same meal.
- */
+/** Manual admin order: one order per submit. */
 export const ManualOrderSchema = z
   .object({
     company_id: z.string().uuid('Choose a company'),
@@ -36,7 +29,7 @@ export const ManualOrderSchema = z
     serving_date: isoDate,
     shipment_date: isoDate,
     meal_category: z.string().transform((v) => v.trim()).pipe(z.string().min(1, 'Meal category is required')),
-    amount: z.coerce.number({ error: 'Amount must be a number' }).gt(0, 'Amount must be greater than 0'),
+    amount: z.coerce.number({ error: 'Order amount must be a number' }).gt(0, 'Order amount must be greater than 0'),
     portion_size: optionalNumber('Portion size', { min: 0 }).refine(
       (v) => v === null || v > 0,
       { message: 'Portion size must be positive' },
@@ -48,20 +41,6 @@ export const ManualOrderSchema = z
       .transform((v) => (v ?? '').trim() || null),
     storage: z.enum(['ambient', 'chilled', 'frozen']).default('ambient'),
     status: z.enum(['pending', 'confirmed']).default('pending'),
-    quantity: z
-      .string()
-      .optional()
-      .transform((v) => {
-        const t = (v ?? '').trim();
-        return t === '' ? 1 : Number(t);
-      })
-      .pipe(
-        z
-          .number({ error: 'Number of orders must be a whole number' })
-          .int('Number of orders must be a whole number')
-          .min(1, 'At least one order is required')
-          .max(MAX_ORDER_QUANTITY, `Create at most ${MAX_ORDER_QUANTITY} orders at once`),
-      ),
   })
   .superRefine((d, ctx) => {
     if (d.shipment_date > d.serving_date) {
