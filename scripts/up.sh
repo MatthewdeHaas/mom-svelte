@@ -22,13 +22,11 @@
 # from this script.
 #
 # Owner login: `api seed-owner --reset-password` runs on every up.sh (idempotent).
+# Local only: the password is piped in from .env. Production never sets it there.
 # Credentials come from .env:
 #   OWNER_EMAIL                  — the owner: seeded as admin, the only one who manages the team
-#   OWNER_INITIAL_PASSWORD       — their initial password (REQUIRED
-#                                  for password login; if unset,
-#                                  seed-owner creates the user row
-#                                  but no credential account, and
-#                                  you can't log in).
+#   OWNER_INITIAL_PASSWORD       — their password, piped to seed-owner.
+#                                  Required for password login.
 #
 # Flags:
 #   --fresh       Delete the local Postgres cluster before starting (destroys
@@ -134,9 +132,10 @@ echo "Running migrations (Rust: api migrate)..."
 "$REPO_ROOT/scripts/rust.sh" --migrate
 
 echo "Seeding owner (Rust: api seed-owner --reset-password)..."
-# Dev-only: --reset-password re-applies OWNER_INITIAL_PASSWORD on every start,
-# as the old Node seed did. Production runs must not pass it.
-"$REPO_ROOT/scripts/rust.sh" --seed-owner --reset-password
+# Dev-only: the password is piped on stdin (never an argv or a prompt here).
+# --reset-password re-applies it on every start, as the old Node seed did.
+# Production runs must not pass it.
+printf '%s\n' "$OWNER_INITIAL_PASSWORD" | "$REPO_ROOT/scripts/rust.sh" --seed-owner --reset-password
 
 # ── Production snapshot (direct to the DB; the API isn't needed) ────
 # Runs only while the database has no companies, so re-running up.sh

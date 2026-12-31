@@ -1,6 +1,5 @@
-//! `api seed-owner` — create (and optionally re-password) the admin user(s).
-//!
-//! Replaces `scripts/seed-owner.ts`. Auth itself stays in SvelteKit (Better
+//! `api seed-owner` — create the owner and set its password. Password comes
+//! from stdin (see main.rs). Auth itself stays in SvelteKit (Better
 //! Auth), so the hash written here must be verifiable by Better Auth's
 //! `verifyPassword`. Its scheme (better-auth 1.4, `crypto/password.mjs`):
 //!
@@ -101,12 +100,10 @@ pub async fn run(pool: &PgPool, opts: &SeedOptions) -> Result<()> {
     }
     if let Some(pw) = &opts.password {
         if pw.chars().count() < MIN_PASSWORD_CHARS {
-            bail!("OWNER_INITIAL_PASSWORD must be at least {MIN_PASSWORD_CHARS} characters");
+            bail!("owner password must be at least {MIN_PASSWORD_CHARS} characters");
         }
     } else {
-        tracing::warn!(
-            "OWNER_INITIAL_PASSWORD not set: users get no credential account and cannot log in with a password"
-        );
+        tracing::warn!("no password given: no credential account is created");
     }
 
     for email in &opts.emails {
