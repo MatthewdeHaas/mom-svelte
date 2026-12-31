@@ -123,8 +123,8 @@ Three paths, all in code:
 
 - **Bootstrap** — `api seed-owner` (`crates/api/src/seed_owner.rs`). Creates
   the user in `OWNER_EMAIL` and sets its credential password. The password
-  is read from stdin (a hidden prompt on a terminal), never from an env var. Passwords are hashed in Better Auth's scrypt format,
-  so Node verifies them. An existing password is left alone unless
+  is read from stdin (a hidden prompt on a terminal), never from an env var.
+  Passwords are hashed in Better Auth's scrypt format, so Node verifies them. An existing password is left alone unless
   `--reset-password` is passed. It is not run at container start.
 - **Team management** — `/admin/team` (`src/routes/admin/team/`), backed by
   `/api/admins` (`crates/api/src/admins.rs`). Only the owner (the account
