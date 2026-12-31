@@ -15,6 +15,12 @@
         pkgs = import nixpkgs { inherit system overlays; };
         lib = pkgs.lib;
         isX86Linux = system == "x86_64-linux";
+        # Image inputs that CI already built and tested. Nix never compiles
+        # them. Pass a directory via the env var with `nix build --impure`.
+        prebuiltFrom = envVar:
+          let v = builtins.getEnv envVar; in
+          if v == "" then throw "${envVar} must name a directory (use nix build --impure)"
+          else /. + v;
 
         rustToolchain = pkgs.rust-bin.stable.latest.default.override {
           extensions = [ "rust-src" "clippy" "rustfmt" "rust-analyzer" ];
@@ -114,13 +120,18 @@
                 cp target/x86_64-unknown-linux-musl/release/api $out/bin/api
               '';
             };
-            # Layered OCI image wrapping the already-built static binary.
-            # Packaging only: no cargo invocation happens here. Built and
-            # loaded by release.yaml (`docker load < result`).
+            # Layered OCI image wrapping the tested binary ($PREBUILT_API/api).
+            # Packaging only: no cargo invocation. Built and loaded by
+            # release.yaml (`docker load < result`).
+            apiPrebuilt = pkgs.runCommand "api-prebuilt" { } ''
+              mkdir -p $out/bin
+              cp ${prebuiltFrom "PREBUILT_API"}/api $out/bin/api
+              chmod 755 $out/bin/api
+            '';
             api-image = pkgs.dockerTools.buildLayeredImage {
               name = "mom-rust-api";
               tag = "nix";
-              contents = [ api-static pkgs.cacert ];
+              contents = [ apiPrebuilt pkgs.cacert ];
               config = {
                 Entrypoint = [ "/bin/api" ];
                 ExposedPorts = { "8080/tcp" = { }; };
@@ -176,9 +187,11 @@
 
         # Layered OCI image. Node 26 + cacert + the built app under /app.
         # No pnpm, Corepack, or scripts/ in the runtime. Seeding is a one-off.
+        # $PREBUILT_WEB is the output of `nix build .#web` from CI (build/,
+        # package.json, node_modules). Copied in, not rebuilt.
         webApp = pkgs.runCommand "mom-svelte-app" { } ''
           mkdir -p $out/app
-          cp -r ${web}/. $out/app/
+          cp -r ${prebuiltFrom "PREBUILT_WEB"}/. $out/app/
         '';
         webImage = pkgs.dockerTools.buildLayeredImage {
           name = "mom-svelte";

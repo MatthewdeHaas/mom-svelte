@@ -2,13 +2,11 @@ name: Release
 
 # GHCR publish for both services on main-push.
 #
-# Rust API: nothing is compiled here. The PR's CI run built and tested the
-# binary and uploaded it as `rust-api-<tree-sha>`. A squash merge makes a new
-# commit SHA but keeps the same tree SHA, so this workflow looks up the
-# artifact by tree, downloads it, and wraps it in an image. If no artifact
-# exists for the tree, the job fails and nothing is published.
-#
-# SvelteKit: still built by Nix (`.#web-image`).
+# Nothing is compiled or built here. CI's PR run built and tested both
+# payloads and uploaded them as `rust-api-<tree>` and `web-<tree>`. A squash
+# merge makes a new commit SHA but keeps the same tree SHA, so this workflow
+# looks the artifacts up by tree, and Nix wraps them in OCI images. If no
+# artifact exists for the tree, the job fails and nothing is published.
 #
 # The downstream `deploy.yaml` watches this workflow (not CI) and fires its
 # Railway deploy on successful completion.
@@ -79,13 +77,22 @@ jobs:
           name: rust-api-${{ steps.find.outputs.tree }}
           run-id: ${{ steps.find.outputs.run_id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: image-context
+          path: prebuilt/api-dir
 
-      - name: Build image (wraps the tested binary, no compile)
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
+
+      - name: Magic Nix Cache
+        uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7 # v15
+
+      # Wraps the tested binary. Nothing is compiled.
+      - name: Build layered OCI image via Nix
+        env:
+          PREBUILT_API: ${{ github.workspace }}/prebuilt/api-dir
         run: |
-          chmod +x image-context/api
-          sha256sum image-context/api
-          docker build -f .github/docker/api.Dockerfile -t mom-rust-api:release image-context
+          chmod +x prebuilt/api-dir/api
+          sha256sum prebuilt/api-dir/api
+          nix build --impure .#api-image --print-build-logs
 
       - name: Log in to GHCR
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -94,11 +101,14 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Tag and push
+      # `result` is a tarball produced by buildLayeredImage. `docker load`
+      # tags it as mom-rust-api:nix; we retag and push the two GHCR tags.
+      - name: Load, tag, and push
         run: |
+          docker load < result
           IMG=ghcr.io/matthewdehaas/mom-rust-api
-          docker tag mom-rust-api:release "$IMG:latest"
-          docker tag mom-rust-api:release "$IMG:${GITHUB_SHA}"
+          docker tag mom-rust-api:nix "$IMG:latest"
+          docker tag mom-rust-api:nix "$IMG:${GITHUB_SHA}"
           docker push "$IMG:latest"
           docker push "$IMG:${GITHUB_SHA}"
 
@@ -124,15 +134,46 @@ jobs:
           delete-only-untagged-versions: true
 
   build-svelte-image:
-    name: Build & push SvelteKit image
+    name: Package & push SvelteKit image
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
+      actions: read   # find and download the PR CI artifact
 
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Find the CI artifact for this tree
+        id: find
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tree=$(git rev-parse HEAD^{tree})
+          run_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=web-$tree&per_page=100" \
+            --jq '[.artifacts[] | select(.expired | not)] | .[0].workflow_run.id // empty')
+          if [ -z "$run_id" ]; then
+            echo "::error::No unexpired web-$tree artifact. The PR CI run for this tree must have passed. Refusing to publish an untested web build."
+            exit 1
+          fi
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+          echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
+          echo "Using CI run $run_id for tree $tree"
+
+      - name: Download web payload
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: web-${{ steps.find.outputs.tree }}
+          run-id: ${{ steps.find.outputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: prebuilt/web-tar
+
+      - name: Unpack web payload
+        run: |
+          mkdir -p prebuilt/web-dir
+          tar -C prebuilt/web-dir -xf prebuilt/web-tar/web.tar
 
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
@@ -140,11 +181,11 @@ jobs:
       - name: Magic Nix Cache
         uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7 # v15
 
-      # `.#web-image` = offline pnpm install (fixed-output, hash-pinned) +
-      # vite build + layered image with Node 26 and cacert. No `pnpm` or
-      # `scripts/` in the runtime image.
+      # Wraps the web build CI produced. Nothing is rebuilt.
       - name: Build layered OCI image via Nix
-        run: nix build .#web-image --print-build-logs
+        env:
+          PREBUILT_WEB: ${{ github.workspace }}/prebuilt/web-dir
+        run: nix build --impure .#web-image --print-build-logs
 
       - name: Log in to GHCR
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
