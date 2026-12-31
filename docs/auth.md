@@ -50,6 +50,22 @@ Three ways, one role change each:
   in an env var. It does not run at container start. An existing
   password is never changed unless `--reset-password` is passed, and only
   `scripts/up.sh` passes it, for local development.
+- **Production bootstrap** — `scripts/bootstrap-owner.sh <email>` writes the
+  owner straight into the production database, with no shell in the API
+  container. The password is typed on your machine. Only its scrypt hash
+  goes to psql, on stdin. Run it through the Railway CLI, which injects the
+  Postgres service variables:
+
+      railway run --service Postgres -- ./scripts/bootstrap-owner.sh owner@example.com
+
+  Every run is idempotent. It sets the email and overwrites the password. To
+  rename an existing owner, pass `--from <old-email>`. The script refuses if
+  the old email doesn't exist or the new one already does. The SQL is in
+  `scripts/bootstrap-owner.sql`.
+
+  Use the same email for `OWNER_EMAIL` on the Rust service. The team page
+  decides who is owner by comparing against it, so a mismatch locks you out
+  of `/admin/team`. Once the owner can sign in, add other people from there.
 - **Team page** — `/admin/team`, backed by `/api/admins`. Only the owner
   (`OWNER_EMAIL`, enforced in Rust) can add or remove admins. Adding a new
   email creates a login with a generated password, shown once. Adding an
