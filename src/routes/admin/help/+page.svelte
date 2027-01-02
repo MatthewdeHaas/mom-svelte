@@ -41,8 +41,8 @@
 			workplaces). Each company has <strong>Persons</strong> — the individuals eating the meals,
 			each with their own allergy profile. The kitchen produces <strong>Recipes</strong> (named
 			dishes) made of <strong>Ingredients</strong> (raw materials with allergen tags). Each week,
-			you accept <strong>Orders</strong> — one row per company × recipe × serving-date × portion — usually
-			by importing a spreadsheet.
+			you accept <strong>Orders</strong> — one row per company × recipe × serving-date × portion —
+			usually by importing a spreadsheet.
 		</p>
 		<p>
 			Day-to-day the console is where you add new customers, keep the recipe book current, and
@@ -52,14 +52,14 @@
 
 		<h2 id="companies">Companies</h2>
 		<p>
-			A <strong>Company</strong> is the top-level customer. One company = one delivery destination = one
-			line on the invoice.
+			A <strong>Company</strong> is the top-level customer. One company = one delivery destination =
+			one line on the invoice.
 		</p>
 		<p>
 			Create a company before you can import orders for it — the importer looks companies up by
-			name, and if the name on the spreadsheet does not match an existing company you'll get a <code
-				>Company "…" not found</code
-			> error. Deactivating a company hides it from new imports but preserves its history.
+			name, and if the name on the spreadsheet does not match an existing company you'll get a
+			<code>Company "…" not found</code> error. Deactivating a company hides it from new imports but
+			preserves its history.
 		</p>
 		<p>Example: <code>SLEC</code>, <code>Richmond Hill CHATS</code>, <code>Acme Corp</code>.</p>
 
@@ -77,9 +77,7 @@
 		</p>
 
 		<h2 id="allergens">Allergens</h2>
-		<p>
-			<strong>Allergens</strong> are a shared catalog — one list, used from both ends:
-		</p>
+		<p><strong>Allergens</strong> are a shared catalog — one list, used from both ends:</p>
 		<ul>
 			<li>
 				Attached to a <strong>Person</strong>, they describe what that individual
@@ -92,22 +90,22 @@
 		</ul>
 		<p>
 			When a Recipe uses an Ingredient tagged with an allergen that one of its eaters is sensitive
-			to, the console flags the conflict. Edit the catalog from <a
-				href={resolve('/admin/allergens')}>Allergens</a
-			>. Common entries: <code>Dairy</code>, <code>Gluten</code>, <code>Egg</code>,
-			<code>Peanuts</code>, <code>Tree Nuts</code>, <code>Soy</code>, <code>Shellfish</code>,
-			<code>Fish</code>.
+			to, the console flags the conflict. Edit the catalog from
+			<a href={resolve('/admin/allergens')}>Allergens</a>. Common entries: <code>Dairy</code>,
+			<code>Gluten</code>, <code>Egg</code>, <code>Peanuts</code>, <code>Tree Nuts</code>,
+			<code>Soy</code>, <code>Shellfish</code>, <code>Fish</code>.
 		</p>
 		<div class="callout">
-			<strong>Tip.</strong> Deleting an allergen is only allowed when nothing references it. If the delete
-			fails, the error tells you how many ingredients or persons still carry it — unlink those first.
+			<strong>Tip.</strong> Deleting an allergen is only allowed when nothing references it. If the
+			delete fails, the error tells you how many ingredients or persons still carry it — unlink
+			those first.
 		</div>
 
 		<h2 id="recipes">Recipes</h2>
 		<p>
 			A <strong>Recipe</strong> is a named dish with an ingredient list. The dish's allergen profile
-			is <em>derived</em> from its ingredients — you don't tag the recipe directly, you tag the ingredients
-			and the recipe inherits.
+			is <em>derived</em> from its ingredients — you don't tag the recipe directly, you tag the
+			ingredients and the recipe inherits.
 		</p>
 		<p>
 			Create recipes one at a time from <a href={resolve('/admin/recipes')}>Recipes</a>, or import a
@@ -126,8 +124,8 @@
 			<li><strong>Cost per unit</strong> (optional) — used by Financials for recipe margin.</li>
 		</ul>
 		<p>
-			Keep ingredients granular. <code>Milk</code> and <code>Soy Milk</code> are different ingredients
-			with different allergens; don't collapse them into one.
+			Keep ingredients granular. <code>Milk</code> and <code>Soy Milk</code> are different
+			ingredients with different allergens; don't collapse them into one.
 		</p>
 
 		<h2 id="orders">Orders</h2>
@@ -156,9 +154,9 @@
 			<strong>Placeholder rows.</strong> If a row's <code>Order Amount</code> is literally
 			<code>0</code>, it's treated as a placeholder (the admin's workflow pre-populates every active
 			customer × recipe × day slot and leaves <code>0</code> on the ones not ordered this week). The
-			row is skipped and a <code>zero_amount_row_skipped</code> warning is attached to the import summary.
-			The row's position on the sheet is preserved — downstream errors still cite the original sheet row
-			number.
+			row is skipped and a <code>zero_amount_row_skipped</code> warning is attached to the import
+			summary. The row's position on the sheet is preserved — downstream errors still cite the
+			original sheet row number.
 		</p>
 
 		<h3>Recipes spreadsheet</h3>
@@ -168,42 +166,50 @@
 		</p>
 		<table class="spec">
 			<thead>
-				<tr><th>Column</th><th>Required</th><th>Notes</th></tr>
+				<tr>
+					<th>Column</th>
+					<th>Required</th>
+					<th>Notes</th>
+				</tr>
 			</thead>
 			<tbody>
-				<tr
-					><td>Recipe</td><td><span class="badge badge-req">Required</span></td><td
-						>Rows sharing a name form one recipe</td
-					></tr
-				>
-				<tr
-					><td>Ingredient</td><td><span class="badge badge-opt">Optional</span></td><td
-						>Leave blank for a recipe with no ingredients</td
-					></tr
-				>
-				<tr
-					><td>Amount</td><td><span class="badge badge-opt">Optional</span></td><td
-						>Positive decimal — required when Ingredient is set</td
-					></tr
-				>
-				<tr
-					><td>Unit</td><td><span class="badge badge-opt">Optional</span></td><td
-						><code>kg</code>, <code>g</code>, <code>ml</code> — required when Ingredient is set</td
-					></tr
-				>
-				<tr
-					><td>Allergens</td><td><span class="badge badge-opt">Optional</span></td><td
-						>Comma-separated: <code>Dairy, Gluten</code>. You can also leave the Allergens column
-						out entirely.</td
-					></tr
-				>
+				<tr>
+					<td>Recipe</td>
+					<td><span class="badge badge-req">Required</span></td>
+					<td>Rows sharing a name form one recipe</td>
+				</tr>
+				<tr>
+					<td>Ingredient</td>
+					<td><span class="badge badge-opt">Optional</span></td>
+					<td>Leave blank for a recipe with no ingredients</td>
+				</tr>
+				<tr>
+					<td>Amount</td>
+					<td><span class="badge badge-opt">Optional</span></td>
+					<td>Positive decimal — required when Ingredient is set</td>
+				</tr>
+				<tr>
+					<td>Unit</td>
+					<td><span class="badge badge-opt">Optional</span></td>
+					<td>
+						<code>kg</code>, <code>g</code>, <code>ml</code> — required when Ingredient is set
+					</td>
+				</tr>
+				<tr>
+					<td>Allergens</td>
+					<td><span class="badge badge-opt">Optional</span></td>
+					<td>
+						Comma-separated: <code>Dairy, Gluten</code>. You can also leave the Allergens column out
+						entirely.
+					</td>
+				</tr>
 			</tbody>
 		</table>
 		<p>
-			The console ships an empty <a href={resolve('/admin/recipes/new/template')}
-				>template download</a
-			> on the import page. Use it as the base — the parser matches on header text, so renaming or reordering
-			columns is safe but typos are not.
+			The console ships an empty
+			<a href={resolve('/admin/recipes/new/template')}>template download</a> on the import page. Use
+			it as the base — the parser matches on header text, so renaming or reordering columns is safe
+			but typos are not.
 		</p>
 
 		<h3>Warnings vs errors</h3>
@@ -214,8 +220,9 @@
 				<code>zero_amount_row_skipped</code>. The import proceeds.
 			</li>
 			<li>
-				<strong>Errors</strong> — the row (and the whole import) was rejected. The console lists every
-				error with its row number so you can fix the sheet and retry. One bad row aborts the batch.
+				<strong>Errors</strong> — the row (and the whole import) was rejected. The console lists
+				every error with its row number so you can fix the sheet and retry. One bad row aborts the
+				batch.
 			</li>
 		</ul>
 
@@ -242,7 +249,8 @@
 		<p>
 			Something slipped past the placeholder filter. Open the sheet to the cited row — if the cell
 			is literal <code>0</code>, the filter should have caught it; if the cell is a formula
-			evaluating to <code>0</code> or a blank, replace it with a real positive number or delete the row.
+			evaluating to <code>0</code> or a blank, replace it with a real positive number or delete the
+			row.
 		</p>
 
 		<h3>
@@ -270,9 +278,9 @@
 
 		<h3>Import succeeded but the recipe looks wrong</h3>
 		<p>
-			Check the <strong>warnings</strong> on the import summary. Fuzzy name matches, auto-created ingredients,
-			and skipped rows all surface as warnings — the import proceeded, but you may want to retry with
-			a corrected sheet.
+			Check the <strong>warnings</strong> on the import summary. Fuzzy name matches, auto-created
+			ingredients, and skipped rows all surface as warnings — the import proceeded, but you may want
+			to retry with a corrected sheet.
 		</p>
 	</article>
 </div>

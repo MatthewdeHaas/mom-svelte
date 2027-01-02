@@ -66,8 +66,10 @@
 			viewBox="0 0 24 24"
 			fill="none"
 			stroke="currentColor"
-			stroke-width="2.5"><path d="M20 6 9 17l-5-5" /></svg
+			stroke-width="2.5"
 		>
+			<path d="M20 6 9 17l-5-5" />
+		</svg>
 		Changes saved
 	</div>
 {/if}
@@ -79,8 +81,10 @@
 			viewBox="0 0 24 24"
 			fill="none"
 			stroke="currentColor"
-			stroke-width="2.5"><path d="M20 6 9 17l-5-5" /></svg
+			stroke-width="2.5"
 		>
+			<path d="M20 6 9 17l-5-5" />
+		</svg>
 		Ingredient reactivated — you can now edit it
 	</div>
 {/if}
@@ -92,8 +96,10 @@
 			viewBox="0 0 24 24"
 			fill="none"
 			stroke="currentColor"
-			stroke-width="2.5"><path d="M20 6 9 17l-5-5" /></svg
+			stroke-width="2.5"
 		>
+			<path d="M20 6 9 17l-5-5" />
+		</svg>
 		Ingredient deactivated
 	</div>
 {/if}
@@ -182,9 +188,9 @@
 			class="card-footer"
 			style="display: flex; align-items: center; justify-content: space-between;"
 		>
-			<span style="font-size: 12.5px; color: var(--motm-text-muted);"
-				>Inactive ingredients cannot be edited</span
-			>
+			<span style="font-size: 12.5px; color: var(--motm-text-muted);">
+				Inactive ingredients cannot be edited
+			</span>
 			<form method="POST" action="?/reactivate" use:enhance>
 				<button type="submit" class="btn btn-primary">Reactivate ingredient</button>
 			</form>

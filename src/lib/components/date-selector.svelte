@@ -148,8 +148,10 @@
 					class:active={activeTab === t}
 					aria-pressed={activeTab === t}
 					{disabled}
-					onclick={() => selectTab(t)}>{TAB_LABELS[t]}</button
+					onclick={() => selectTab(t)}
 				>
+					{TAB_LABELS[t]}
+				</button>
 			{/each}
 		</div>
 	{/if}
@@ -172,8 +174,10 @@
 				class="ds-step"
 				aria-label={activeTab === 'week' ? 'Previous week' : 'Previous day'}
 				{disabled}
-				onclick={() => step(-1)}>‹</button
+				onclick={() => step(-1)}
 			>
+				‹
+			</button>
 
 			<Popover.Root bind:open>
 				<Popover.Trigger class="ds-trigger" {id} {disabled}>
@@ -206,8 +210,10 @@
 				class="ds-step"
 				aria-label={activeTab === 'week' ? 'Next week' : 'Next day'}
 				{disabled}
-				onclick={() => step(1)}>›</button
+				onclick={() => step(1)}
 			>
+				›
+			</button>
 		</div>
 	{/if}
 
@@ -217,16 +223,20 @@
 			class="ds-shortcut"
 			class:active={todayActive}
 			{disabled}
-			onclick={() => pickDay(todayEST())}>Today</button
+			onclick={() => pickDay(todayEST())}
 		>
+			Today
+		</button>
 		{#if tabs.includes('week')}
 			<button
 				type="button"
 				class="ds-shortcut"
 				class:active={thisWeekActive}
 				{disabled}
-				onclick={() => pickWeek(todayEST())}>This week</button
+				onclick={() => pickWeek(todayEST())}
 			>
+				This week
+			</button>
 		{/if}
 		{#if clearable && (from || to)}
 			<button type="button" class="ds-clear" {disabled} onclick={clear}>Clear</button>

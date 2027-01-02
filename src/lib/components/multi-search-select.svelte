@@ -151,8 +151,10 @@
 						type="button"
 						class="chip-x"
 						aria-label="Remove {opt.name}"
-						onclick={() => toggle(opt.id)}>×</button
+						onclick={() => toggle(opt.id)}
 					>
+						×
+					</button>
 				</li>
 			{/each}
 		</ul>

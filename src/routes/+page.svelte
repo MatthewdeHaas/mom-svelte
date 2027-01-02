@@ -46,17 +46,18 @@
 	<div class="relative z-10 mx-auto max-w-5xl">
 		<div class="mb-7 flex items-center gap-2">
 			<div class="h-[1.5px] w-6 bg-[#C9718A]"></div>
-			<span class="text-[11px] font-semibold tracking-[0.1em] text-[#C9718A] uppercase"
-				>Ontario's care meal specialists</span
-			>
+			<span class="text-[11px] font-semibold tracking-[0.1em] text-[#C9718A] uppercase">
+				Ontario's care meal specialists
+			</span>
 		</div>
 
 		<h1
 			class="mb-3 max-w-2xl font-['Playfair_Display'] text-5xl leading-[1.1] font-semibold tracking-tight text-white md:text-7xl"
 		>
 			Better food.<br />
-			<em class="font-['Playfair_Display'] text-[#C9718A] italic not-italic">More time for care.</em
-			>
+			<em class="font-['Playfair_Display'] text-[#C9718A] italic not-italic">
+				More time for care.
+			</em>
 		</h1>
 
 		<p class="mb-10 max-w-lg text-lg leading-relaxed font-light text-white/50 md:text-xl">
@@ -82,14 +83,16 @@
 		<div class="mt-14 flex flex-wrap items-start gap-4 border-t border-white/10 pt-8">
 			<span
 				class="pt-0.5 text-[11px] font-semibold tracking-[0.08em] whitespace-nowrap text-white/35 uppercase"
-				>All meals are</span
 			>
+				All meals are
+			</span>
 			<div class="flex flex-wrap gap-2">
 				{#each ['Peanut free', 'Tree nut free', 'Sesame free', 'Shellfish free'] as tag (tag)}
 					<span
 						class="rounded-full border border-white/15 px-2.5 py-1 text-[12px] font-medium text-white/60"
-						>{tag}</span
 					>
+						{tag}
+					</span>
 				{/each}
 			</div>
 		</div>
@@ -99,7 +102,14 @@
 <!-- Pillars -->
 <div class="border-y border-[#E8E0D6] bg-[#F0EBE3]">
 	<div class="mx-auto grid max-w-5xl grid-cols-2 md:grid-cols-4">
-		{#each [{ icon: 'heart', label: 'Great tasting meals' }, { icon: 'clock', label: 'Cooked fresh & delivered same day' }, { icon: 'pin', label: 'Produced locally in Toronto' }, { icon: 'temp', label: 'Available hot or chilled' }] as pillar, i (pillar.label)}
+		{#each
+			[
+				{ icon: 'heart', label: 'Great tasting meals' },
+				{ icon: 'clock', label: 'Cooked fresh & delivered same day' },
+				{ icon: 'pin', label: 'Produced locally in Toronto' },
+				{ icon: 'temp', label: 'Available hot or chilled' }
+			] as pillar, i (pillar.label)
+		}
 			<div class="px-6 py-7 {i < 3 ? 'border-r border-[#E8E0D6]' : ''} flex flex-col gap-3">
 				<div class="flex h-9 w-9 items-center justify-center rounded-[9px] bg-[#F5DCE4]">
 					{#if pillar.icon === 'heart'}
@@ -109,10 +119,11 @@
 							fill="none"
 							stroke="currentColor"
 							stroke-width="1.75"
-							><path
-								d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"
-							/></svg
 						>
+							<path
+								d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"
+							/>
+						</svg>
 					{:else if pillar.icon === 'clock'}
 						<svg
 							class="h-4 w-4 text-[#9E4E66]"
@@ -120,8 +131,10 @@
 							fill="none"
 							stroke="currentColor"
 							stroke-width="1.75"
-							><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg
 						>
+							<circle cx="12" cy="12" r="10" />
+							<polyline points="12 6 12 12 16 14" />
+						</svg>
 					{:else if pillar.icon === 'pin'}
 						<svg
 							class="h-4 w-4 text-[#9E4E66]"
@@ -129,10 +142,10 @@
 							fill="none"
 							stroke="currentColor"
 							stroke-width="1.75"
-							><path
-								d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"
-							/><circle cx="12" cy="9" r="2.5" /></svg
 						>
+							<path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z" />
+							<circle cx="12" cy="9" r="2.5" />
+						</svg>
 					{:else}
 						<svg
 							class="h-4 w-4 text-[#9E4E66]"
@@ -140,10 +153,10 @@
 							fill="none"
 							stroke="currentColor"
 							stroke-width="1.75"
-							><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /><polyline
-								points="9 22 9 12 15 12 15 22"
-							/></svg
 						>
+							<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+							<polyline points="9 22 9 12 15 12 15 22" />
+						</svg>
 					{/if}
 				</div>
 				<p class="text-[14px] leading-snug font-semibold text-[#2C1F24]">{pillar.label}</p>
@@ -158,9 +171,9 @@
 		<div>
 			<div class="mb-4 flex items-center gap-2">
 				<div class="h-[1.5px] w-5 bg-[#C9718A]"></div>
-				<span class="text-[11.5px] font-semibold tracking-[0.1em] text-[#C9718A] uppercase"
-					>About us</span
-				>
+				<span class="text-[11.5px] font-semibold tracking-[0.1em] text-[#C9718A] uppercase">
+					About us
+				</span>
 			</div>
 			<h2
 				class="mb-5 font-['Playfair_Display'] text-4xl leading-[1.15] font-semibold tracking-tight text-[#2C1F24] md:text-5xl"
@@ -187,7 +200,28 @@
 
 		<!-- Pull stats -->
 		<div class="flex flex-col divide-y divide-[#E8E0D6] border-l-2 border-[#F5DCE4] pl-10">
-			{#each [{ num: 'Same', numEm: 'day', label: 'Fresh delivery, every order', sub: 'Cooked each morning and delivered by mealtime — never reheated from frozen.' }, { num: '4', numEm: 'free', label: 'Allergens excluded from every meal', sub: 'Peanut, tree nut, sesame, and shellfish — strict protocols across every recipe, every day.' }, { num: 'Local', numEm: 'kitchen', label: 'Toronto-based production', sub: '105 Vanderhoof Ave, Unit 8 — made in Ontario, delivered across Ontario.' }] as stat (stat.label)}
+			{#each
+				[
+					{
+						num: 'Same',
+						numEm: 'day',
+						label: 'Fresh delivery, every order',
+						sub: 'Cooked each morning and delivered by mealtime — never reheated from frozen.'
+					},
+					{
+						num: '4',
+						numEm: 'free',
+						label: 'Allergens excluded from every meal',
+						sub: 'Peanut, tree nut, sesame, and shellfish — strict protocols across every recipe, every day.'
+					},
+					{
+						num: 'Local',
+						numEm: 'kitchen',
+						label: 'Toronto-based production',
+						sub: '105 Vanderhoof Ave, Unit 8 — made in Ontario, delivered across Ontario.'
+					}
+				] as stat (stat.label)
+			}
 				<div class="py-7">
 					<div
 						class="mb-1.5 font-['Playfair_Display'] text-4xl leading-none font-semibold tracking-tight text-[#2E1521] md:text-5xl"
@@ -206,9 +240,9 @@
 <section id="sectors" class="border-t border-[#E8E0D6] bg-[#FAF8F4] px-6 py-20 md:px-16 md:py-28">
 	<div class="mx-auto max-w-5xl">
 		<div class="mb-14 text-center">
-			<span class="text-[11.5px] font-semibold tracking-[0.1em] text-[#C9718A] uppercase"
-				>Who we serve</span
-			>
+			<span class="text-[11.5px] font-semibold tracking-[0.1em] text-[#C9718A] uppercase">
+				Who we serve
+			</span>
 			<h2
 				class="mt-3 font-['Playfair_Display'] text-3xl leading-[1.15] font-semibold tracking-tight text-[#2C1F24] md:text-4xl"
 			>
@@ -217,7 +251,28 @@
 		</div>
 
 		<div class="grid grid-cols-1 gap-5 md:grid-cols-3">
-			{#each [{ icon: 'people', name: 'Childcare', desc: "We provide nutritious, age-appropriate meals and snacks for childcare centres and daycares. Our menus are designed with children's developmental nutritional needs in mind, and every meal leaves your kitchen staff free to focus on the children in their care.", tags: ['Breakfast', 'Lunch', 'Snacks', 'Dietary accommodations'] }, { icon: 'home', name: 'Residential Care', desc: 'For long-term care homes and assisted living facilities, we offer full-day meal programmes tailored to the dietary and textural requirements of older adults. Consistent quality, reliable delivery, and menus that residents look forward to.', tags: ['Full-day programmes', 'Texture-modified', 'Soft diets', 'Allergen managed'] }, { icon: 'pulse', name: 'Healthcare', desc: 'We support hospitals, clinics, and outpatient facilities with fresh meal options for patients and staff. Our kitchen is experienced in accommodating complex dietary profiles, and we work with your nutrition team to ensure meals align with care plans.', tags: ['Patient meals', 'Staff catering', 'Therapeutic diets', 'Vegan & vegetarian'] }] as sector (sector.name)}
+			{#each
+				[
+					{
+						icon: 'people',
+						name: 'Childcare',
+						desc: "We provide nutritious, age-appropriate meals and snacks for childcare centres and daycares. Our menus are designed with children's developmental nutritional needs in mind, and every meal leaves your kitchen staff free to focus on the children in their care.",
+						tags: ['Breakfast', 'Lunch', 'Snacks', 'Dietary accommodations']
+					},
+					{
+						icon: 'home',
+						name: 'Residential Care',
+						desc: 'For long-term care homes and assisted living facilities, we offer full-day meal programmes tailored to the dietary and textural requirements of older adults. Consistent quality, reliable delivery, and menus that residents look forward to.',
+						tags: ['Full-day programmes', 'Texture-modified', 'Soft diets', 'Allergen managed']
+					},
+					{
+						icon: 'pulse',
+						name: 'Healthcare',
+						desc: 'We support hospitals, clinics, and outpatient facilities with fresh meal options for patients and staff. Our kitchen is experienced in accommodating complex dietary profiles, and we work with your nutrition team to ensure meals align with care plans.',
+						tags: ['Patient meals', 'Staff catering', 'Therapeutic diets', 'Vegan & vegetarian']
+					}
+				] as sector (sector.name)
+			}
 				<div
 					class="flex flex-col gap-3.5 rounded-2xl border border-[#E8E0D6] bg-white p-8 transition-all hover:border-[#C9718A] hover:shadow-[0_4px_20px_rgba(201,113,138,0.1)]"
 				>
@@ -229,12 +284,12 @@
 								fill="none"
 								stroke="currentColor"
 								stroke-width="1.75"
-								><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle
-									cx="9"
-									cy="7"
-									r="4"
-								/><path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg
 							>
+								<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+								<circle cx="9" cy="7" r="4" />
+								<path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+								<path d="M16 3.13a4 4 0 0 1 0 7.75" />
+							</svg>
 						{:else if sector.icon === 'home'}
 							<svg
 								class="h-5 w-5 text-[#9E4E66]"
@@ -242,18 +297,20 @@
 								fill="none"
 								stroke="currentColor"
 								stroke-width="1.75"
-								><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /><polyline
-									points="9 22 9 12 15 12 15 22"
-								/></svg
 							>
+								<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+								<polyline points="9 22 9 12 15 12 15 22" />
+							</svg>
 						{:else}
 							<svg
 								class="h-5 w-5 text-[#9E4E66]"
 								viewBox="0 0 24 24"
 								fill="none"
 								stroke="currentColor"
-								stroke-width="1.75"><path d="M22 12h-4l-3 9L9 3l-3 9H2" /></svg
+								stroke-width="1.75"
 							>
+								<path d="M22 12h-4l-3 9L9 3l-3 9H2" />
+							</svg>
 						{/if}
 					</div>
 					<p class="font-['Playfair_Display'] text-xl font-semibold tracking-tight text-[#2C1F24]">
@@ -264,8 +321,9 @@
 						{#each sector.tags as tag (tag)}
 							<span
 								class="rounded-full bg-[#F0EBE3] px-2.5 py-0.5 text-[12px] font-medium text-[#7A6670]"
-								>{tag}</span
 							>
+								{tag}
+							</span>
 						{/each}
 					</div>
 				</div>
@@ -280,9 +338,9 @@
 		<div>
 			<div class="mb-4 flex items-center gap-2">
 				<div class="h-[1.5px] w-5 bg-[#C9718A]"></div>
-				<span class="text-[11.5px] font-semibold tracking-[0.1em] text-[#C9718A] uppercase"
-					>Why Meals on the Move</span
-				>
+				<span class="text-[11.5px] font-semibold tracking-[0.1em] text-[#C9718A] uppercase">
+					Why Meals on the Move
+				</span>
 			</div>
 			<h2
 				class="mb-5 font-['Playfair_Display'] text-4xl leading-[1.15] font-semibold tracking-tight text-white md:text-5xl"
@@ -294,7 +352,26 @@
 				organisation does best — caring for people. We take that burden off your hands entirely.
 			</p>
 			<div class="flex flex-col gap-5">
-				{#each [{ title: 'No kitchen overhead.', body: 'No staffing, no equipment, no procurement headaches. We handle it all.' }, { title: 'Consistent quality, every day.', body: 'Same kitchen, same standards — your residents and children get a reliable mealtime experience.' }, { title: 'Flexible and responsive.', body: "Menus adapt to your population's needs. Dietary changes, seasonal updates, and special occasions are all accommodated." }, { title: 'Allergen accountability.', body: 'Every meal produced under strict allergen protocols. Full transparency on ingredients and preparation.' }] as point (point.title)}
+				{#each
+					[
+						{
+							title: 'No kitchen overhead.',
+							body: 'No staffing, no equipment, no procurement headaches. We handle it all.'
+						},
+						{
+							title: 'Consistent quality, every day.',
+							body: 'Same kitchen, same standards — your residents and children get a reliable mealtime experience.'
+						},
+						{
+							title: 'Flexible and responsive.',
+							body: "Menus adapt to your population's needs. Dietary changes, seasonal updates, and special occasions are all accommodated."
+						},
+						{
+							title: 'Allergen accountability.',
+							body: 'Every meal produced under strict allergen protocols. Full transparency on ingredients and preparation.'
+						}
+					] as point (point.title)
+				}
 					<div class="flex items-start gap-3.5">
 						<div class="mt-2 h-2 w-2 flex-shrink-0 rounded-full bg-[#C9718A]"></div>
 						<p class="text-[14.5px] leading-relaxed font-light text-white/70">
@@ -343,9 +420,9 @@
 <section id="contact" class="bg-[#FAF8F4] px-6 py-20 md:px-16 md:py-28">
 	<div class="mx-auto max-w-5xl">
 		<div class="mb-14 text-center">
-			<span class="text-[11.5px] font-semibold tracking-[0.1em] text-[#C9718A] uppercase"
-				>Get in touch</span
-			>
+			<span class="text-[11.5px] font-semibold tracking-[0.1em] text-[#C9718A] uppercase">
+				Get in touch
+			</span>
 			<h2
 				class="mt-3 mb-3 font-['Playfair_Display'] text-3xl leading-[1.15] font-semibold tracking-tight text-[#2C1F24] md:text-4xl"
 			>
@@ -358,7 +435,24 @@
 		</div>
 
 		<div class="grid grid-cols-1 gap-4 md:grid-cols-3">
-			{#each [{ role: 'Sales', name: 'Brad McKay', phone: '613-863-1613', phoneHref: 'tel:+16138631613', email: 'brad@mealsonthemove.ca' }, { role: 'Sales', name: 'Samantha King', phone: '647-299-8291', phoneHref: 'tel:+16472998291', email: 'sam@mealsonthemove.ca' }] as contact (contact.email)}
+			{#each
+				[
+					{
+						role: 'Sales',
+						name: 'Brad McKay',
+						phone: '613-863-1613',
+						phoneHref: 'tel:+16138631613',
+						email: 'brad@mealsonthemove.ca'
+					},
+					{
+						role: 'Sales',
+						name: 'Samantha King',
+						phone: '647-299-8291',
+						phoneHref: 'tel:+16472998291',
+						email: 'sam@mealsonthemove.ca'
+					}
+				] as contact (contact.email)
+			}
 				<div
 					class="flex flex-col gap-1.5 rounded-xl border border-[#E8E0D6] bg-white p-7 transition-colors hover:border-[#C9718A]"
 				>
@@ -379,10 +473,11 @@
 							fill="none"
 							stroke="currentColor"
 							stroke-width="2"
-							><path
-								d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12a19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 3.6 1.26h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 8.84a16 16 0 0 0 6.29 6.29l.96-.96a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"
-							/></svg
 						>
+							<path
+								d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12a19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 3.6 1.26h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 8.84a16 16 0 0 0 6.29 6.29l.96-.96a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"
+							/>
+						</svg>
 						{contact.phone}
 					</a>
 					<!-- eslint-enable svelte/no-navigation-without-resolve -->
@@ -396,10 +491,12 @@
 							fill="none"
 							stroke="currentColor"
 							stroke-width="2"
-							><path
-								d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"
-							/><polyline points="22,6 12,13 2,6" /></svg
 						>
+							<path
+								d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"
+							/>
+							<polyline points="22,6 12,13 2,6" />
+						</svg>
 						{contact.email}
 					</a>
 				</div>
@@ -422,10 +519,11 @@
 						fill="none"
 						stroke="currentColor"
 						stroke-width="2"
-						><path
-							d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12a19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 3.6 1.26h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 8.84a16 16 0 0 0 6.29 6.29l.96-.96a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"
-						/></svg
 					>
+						<path
+							d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12a19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 3.6 1.26h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 8.84a16 16 0 0 0 6.29 6.29l.96-.96a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"
+						/>
+					</svg>
 					1-866-456-2121
 				</a>
 			</div>

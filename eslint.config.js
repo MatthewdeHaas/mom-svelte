@@ -1,32 +1,23 @@
-import prettier from 'eslint-config-prettier';
 import path from 'node:path';
 import { includeIgnoreFile } from '@eslint/compat';
-import js from '@eslint/js';
+import oxlint from 'eslint-plugin-oxlint';
 import svelte from 'eslint-plugin-svelte';
 import { defineConfig } from 'eslint/config';
-import globals from 'globals';
 import ts from 'typescript-eslint';
 import svelteConfig from './svelte.config.js';
 
+// ESLint checks .svelte files: template rules from eslint-plugin-svelte, plus
+// TypeScript rules for <script> blocks, which oxlint does not read.
+// JS and TS files are linted by oxlint (.oxlintrc.json), and formatting is done
+// by oxfmt (.oxfmtrc.json).
 const gitignorePath = path.resolve(import.meta.dirname, '.gitignore');
+const svelteFiles = ['**/*.svelte', '**/*.svelte.ts', '**/*.svelte.js'];
 
 export default defineConfig(
 	includeIgnoreFile(gitignorePath),
-	js.configs.recommended,
-	ts.configs.recommended,
 	svelte.configs.recommended,
-	prettier,
-	svelte.configs.prettier,
 	{
-		languageOptions: { globals: { ...globals.browser, ...globals.node } },
-		rules: {
-			// typescript-eslint strongly recommend that you do not use the no-undef lint rule on TypeScript projects.
-			// see: https://typescript-eslint.io/troubleshooting/faqs/eslint/#i-get-errors-from-the-no-undef-rule-about-global-variables-not-being-defined-even-though-there-are-no-typescript-errors
-			'no-undef': 'off'
-		}
-	},
-	{
-		files: ['**/*.svelte', '**/*.svelte.ts', '**/*.svelte.js'],
+		files: svelteFiles,
 		languageOptions: {
 			parserOptions: {
 				projectService: true,
@@ -36,9 +27,24 @@ export default defineConfig(
 			}
 		}
 	},
+	// Turns off ESLint rules that oxlint covers for JS and TS files. It keeps
+	// no-unused-vars on for .svelte files, since oxlint does not read them.
+	...oxlint.buildFromOxlintConfigFile('.oxlintrc.json'),
+	// Later entries win, so these re-enable the TypeScript rules for .svelte
+	// <script> blocks after the oxlint block above.
+	// Only the rules are taken from the preset. Its parser would replace the Svelte parser.
 	{
-		// Override or add rule settings here, such as:
-		// 'svelte/button-has-type': 'error'
-		rules: {}
+		files: svelteFiles,
+		plugins: { '@typescript-eslint': ts.plugin },
+		rules: Object.assign(
+			{},
+			...ts.configs.recommended.map((config) =>
+				Object.fromEntries(
+					Object.entries(config.rules ?? {}).filter(([name]) =>
+						name.startsWith('@typescript-eslint/')
+					)
+				)
+			)
+		)
 	}
 );
