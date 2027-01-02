@@ -2,8 +2,13 @@
 	import { resolve } from '$app/paths';
 	import type { ActionData } from './$types';
 	import { enhance } from '$app/forms';
+	import DateSelector from '$lib/components/date-selector.svelte';
 
 	const { form }: { form: ActionData } = $props();
+
+	// Writable: the selector edits these; form values restore them after a failed submit.
+	let startDate = $derived((form?.values?.start_date as string | undefined) ?? '');
+	let endDate = $derived((form?.values?.end_date as string | undefined) ?? '');
 </script>
 
 <a href={resolve('/admin/menus')} class="back-link">
@@ -61,12 +66,12 @@
 						Start date
 						<span class="label-optional">(optional)</span>
 					</label>
-					<input
+					<DateSelector
 						id="start_date"
 						name="start_date"
-						type="date"
-						class:error={form?.errors?.start_date}
-						value={form?.values?.start_date ?? ''}
+						bind:from={startDate}
+						hasError={!!form?.errors?.start_date}
+						clearable
 					/>
 					{#if form?.errors?.start_date}
 						<span class="field-error">{form.errors.start_date}</span>
@@ -78,12 +83,12 @@
 						End date
 						<span class="label-optional">(optional)</span>
 					</label>
-					<input
+					<DateSelector
 						id="end_date"
 						name="end_date"
-						type="date"
-						class:error={form?.errors?.end_date}
-						value={form?.values?.end_date ?? ''}
+						bind:from={endDate}
+						hasError={!!form?.errors?.end_date}
+						clearable
 					/>
 					{#if form?.errors?.end_date}
 						<span class="field-error">{form.errors.end_date}</span>

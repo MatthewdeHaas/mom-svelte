@@ -3,7 +3,7 @@
 	import type { PageData, ActionData } from './$types';
 	import { enhance } from '$app/forms';
 	import SearchSelect from '$lib/components/search-select.svelte';
-	import DatePicker from '$lib/components/date-picker.svelte';
+	import DateSelector from '$lib/components/date-selector.svelte';
 	import { formatDateDisplay } from '$lib/utils/dates';
 
 	const { data, form }: { data: PageData; form: ActionData } = $props();
@@ -136,18 +136,18 @@
 				<div class="grid-2">
 					<div class="field">
 						<span class="label">Shipment date</span>
-						<DatePicker
+						<DateSelector
 							name="shipment_date"
-							bind:value={shipmentDate}
+							bind:from={shipmentDate}
 							hasError={!!errors?.shipment_date}
 						/>
 						{#if errors?.shipment_date}<span class="field-error">{errors.shipment_date}</span>{/if}
 					</div>
 					<div class="field">
 						<span class="label">Serving date</span>
-						<DatePicker
+						<DateSelector
 							name="serving_date"
-							bind:value={servingDate}
+							bind:from={servingDate}
 							hasError={!!errors?.serving_date}
 						/>
 						{#if errors?.serving_date}<span class="field-error">{errors.serving_date}</span>{/if}

@@ -2,6 +2,7 @@
 	import type { PageData } from './$types';
 	import type { OrderSource } from '$lib/types';
 	import { todayEST, shiftDate } from '$lib/utils/dates';
+	import DateSelector, { RANGE_TABS } from '$lib/components/date-selector.svelte';
 	import InsightPanel from '$lib/components/insights/InsightPanel.svelte';
 	import LineChart from '$lib/components/insights/LineChart.svelte';
 	import BarChart from '$lib/components/insights/BarChart.svelte';
@@ -138,10 +139,9 @@
 <div class="page-header">
 	<h1 class="page-title">Insights</h1>
 	<div class="date-controls">
-		<label for="insights-from">From</label>
-		<input id="insights-from" type="date" bind:value={rangeFrom} />
-		<label for="insights-to">To</label>
-		<input id="insights-to" type="date" bind:value={rangeTo} />
+		<div class="range-selector">
+			<DateSelector bind:from={rangeFrom} bind:to={rangeTo} tabs={RANGE_TABS} />
+		</div>
 		<div class="granularity-toggle">
 			<button class:active={granularity === 'daily'} onclick={() => (granularity = 'daily')}
 				>Daily</button
@@ -358,18 +358,8 @@
 		gap: 10px;
 		flex-wrap: wrap;
 	}
-	.date-controls label {
-		font-size: 12px;
-		font-weight: 500;
-		color: var(--motm-text-muted);
-	}
-	.date-controls input[type='date'] {
-		border: 1px solid var(--motm-border);
-		border-radius: 6px;
-		padding: 6px 10px;
-		font-size: 13px;
-		color: var(--motm-text);
-		background: var(--motm-surface);
+	.range-selector {
+		width: min(100%, 340px);
 	}
 	.granularity-toggle {
 		display: flex;

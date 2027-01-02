@@ -1,17 +1,8 @@
 <script lang="ts">
 	import { fade } from 'svelte/transition';
 	let { data } = $props();
-	import { Calendar } from '$lib/components/ui/calendar/index.js';
-	import * as Popover from '$lib/components/ui/popover/index.js';
-	import { parseDate } from '@internationalized/date';
-	import type { CalendarDate, DateValue } from '@internationalized/date';
-	import {
-		todayEST,
-		weekBoundsEST,
-		formatDateDisplay,
-		formatWeekDisplay,
-		shiftDate
-	} from '$lib/utils/dates';
+	import DateSelector, { type SelectorTab } from '$lib/components/date-selector.svelte';
+	import { todayEST, weekBoundsEST, formatDateDisplay, formatWeekDisplay } from '$lib/utils/dates';
 
 	const EXPORTS = [
 		{
@@ -45,8 +36,6 @@
 		}
 	] as const;
 
-	type Mode = 'week' | 'day';
-
 	type PreviewData =
 		| { recipes: number; totalMeals: number }
 		| { ingredients: number; orders: number }
@@ -58,67 +47,21 @@
 		| { phase: 'preview'; data: PreviewData }
 		| { phase: 'error'; message: string };
 
-	let modes = $state<Mode[]>(EXPORTS.map(() => 'week'));
-	let dates = $state<string[]>(EXPORTS.map(() => todayEST()));
+	const EXPORT_TABS: SelectorTab[] = ['week', 'day'];
+	const initialWeek = weekBoundsEST(todayEST());
+
+	// Per card: the selected tab and the from/to range the DateSelector writes.
+	let tabs = $state<SelectorTab[]>(EXPORTS.map(() => 'week'));
+	let froms = $state<string[]>(EXPORTS.map(() => initialWeek.from));
+	let tos = $state<string[]>(EXPORTS.map(() => initialWeek.to));
 	let states = $state<CardState[]>(EXPORTS.map(() => ({ phase: 'idle' })));
-	let popoverOpen = $state<boolean[]>(EXPORTS.map(() => false));
-
-	function toCalendarDate(dateStr: string): CalendarDate {
-		return parseDate(dateStr);
-	}
-
-	function onCalendarSelect(i: number, val: DateValue | undefined) {
-		if (!val) return;
-		dates[i] = val.toString();
-		states[i] = { phase: 'idle' };
-		popoverOpen[i] = false;
-	}
-
-	function weekOf(i: number) {
-		return weekBoundsEST(dates[i]);
-	}
 
 	function buildUrl(i: number, path: string): string {
 		const base = `/admin/exports/${path}`;
-		if (modes[i] === 'week') return `${base}?week_of=${dates[i]}`;
+		if (tabs[i] === 'week') return `${base}?week_of=${froms[i]}`;
 		// Day mode: xlsx exports take a range (single-day); packing-slips takes a reference date.
-		if (path === 'packing-slips') return `${base}?date=${dates[i]}`;
-		return `${base}?from=${dates[i]}&to=${dates[i]}`;
-	}
-
-	function jumpToday(i: number) {
-		modes[i] = 'day';
-		dates[i] = todayEST();
-		states[i] = { phase: 'idle' };
-	}
-
-	function jumpThisWeek(i: number) {
-		modes[i] = 'week';
-		dates[i] = todayEST();
-		states[i] = { phase: 'idle' };
-	}
-
-	function navigate(i: number, delta: number) {
-		const shift = modes[i] === 'week' ? delta * 7 : delta;
-		dates[i] = shiftDate(dates[i], shift);
-		states[i] = { phase: 'idle' };
-	}
-
-	function setMode(i: number, mode: Mode) {
-		modes[i] = mode;
-		states[i] = { phase: 'idle' };
-	}
-
-	function pickerLabel(i: number): string {
-		const todayStr = todayEST();
-		if (modes[i] === 'week') {
-			const { from, to } = weekOf(i);
-			const { from: thisFrom } = weekBoundsEST(todayStr);
-			const suffix = from === thisFrom ? ' · this week' : '';
-			return formatWeekDisplay(from, to) + suffix;
-		}
-		const suffix = dates[i] === todayStr ? ' · today' : '';
-		return formatDateDisplay(dates[i]) + suffix;
+		if (path === 'packing-slips') return `${base}?date=${froms[i]}`;
+		return `${base}?from=${froms[i]}&to=${tos[i]}`;
 	}
 
 	async function fetchPreview(i: number, endpoint: string) {
@@ -159,12 +102,6 @@
 <div class="export-grid">
 	{#each EXPORTS as exp, i (exp.endpoint)}
 		{@const state = states[i]}
-		{@const todayStr = todayEST()}
-		{@const { from: wFrom, to: wTo } = weekBoundsEST(dates[i])}
-		{@const { from: thisFrom } = weekBoundsEST(todayStr)}
-		{@const isThisWeek = wFrom === thisFrom}
-		{@const isToday = dates[i] === todayStr}
-
 		<div class="export-card">
 			<div class="export-card-body">
 				<div class="export-icon">
@@ -226,74 +163,21 @@
 			</div>
 
 			<div class="export-card-footer">
-				<!-- Mode tabs -->
-				<div class="mode-tabs">
-					<button
-						class="mode-tab"
-						class:active={modes[i] === 'week'}
-						onclick={() => setMode(i, 'week')}>Week</button
-					>
-					<button
-						class="mode-tab"
-						class:active={modes[i] === 'day'}
-						onclick={() => setMode(i, 'day')}>Day</button
-					>
-				</div>
-
-				<!-- Shortcuts -->
-				<div class="shortcuts">
-					<button
-						class="shortcut-btn"
-						class:active={modes[i] === 'week' && isThisWeek}
-						onclick={() => jumpThisWeek(i)}>This week</button
-					>
-					<button
-						class="shortcut-btn"
-						class:active={modes[i] === 'day' && isToday}
-						onclick={() => jumpToday(i)}>Today</button
-					>
-				</div>
-
-				<!-- Picker: arrows + clickable label -->
-				<div class="picker">
-					<button class="picker-nav" onclick={() => navigate(i, -1)}>‹</button>
-
-					<Popover.Root bind:open={popoverOpen[i]}>
-						<Popover.Trigger class="picker-label-btn">
-							<svg
-								width="12"
-								height="12"
-								viewBox="0 0 24 24"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="2"
-							>
-								<rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-								<line x1="16" y1="2" x2="16" y2="6" />
-								<line x1="8" y1="2" x2="8" y2="6" />
-								<line x1="3" y1="10" x2="21" y2="10" />
-							</svg>
-							{pickerLabel(i)}
-						</Popover.Trigger>
-						<Popover.Content class="motm-cal" align="center" sideOffset={6}>
-							<Calendar
-								type="single"
-								value={toCalendarDate(dates[i])}
-								onValueChange={(val) => onCalendarSelect(i, val)}
-							/>
-						</Popover.Content>
-					</Popover.Root>
-
-					<button class="picker-nav" onclick={() => navigate(i, 1)}>›</button>
-				</div>
+				<DateSelector
+					bind:from={froms[i]}
+					bind:to={tos[i]}
+					bind:tab={tabs[i]}
+					tabs={EXPORT_TABS}
+					onChange={() => reset(i)}
+				/>
 
 				<!-- Preview result -->
 				{#if state.phase === 'preview'}
 					<div class="preview-box" transition:fade={{ duration: 150 }}>
 						<p class="preview-label">
-							{modes[i] === 'week'
-								? `Week of ${formatWeekDisplay(wFrom, wTo)}`
-								: formatDateDisplay(dates[i])}
+							{tabs[i] === 'week'
+								? `Week of ${formatWeekDisplay(froms[i], tos[i])}`
+								: formatDateDisplay(froms[i])}
 						</p>
 						{#each previewLines(exp.endpoint, state.data) as line, i (i)}
 							<span class="preview-line">{line}</span>
@@ -434,129 +318,6 @@
 		display: flex;
 		flex-direction: column;
 		gap: 10px;
-	}
-
-	.mode-tabs {
-		display: flex;
-		gap: 4px;
-		background: #efefed;
-		border-radius: 7px;
-		padding: 3px;
-	}
-	.mode-tab {
-		flex: 1;
-		padding: 5px 0;
-		border: none;
-		border-radius: 5px;
-		font-size: 12.5px;
-		font-weight: 500;
-		font-family: inherit;
-		background: transparent;
-		color: var(--motm-text-muted);
-		cursor: pointer;
-		transition:
-			background 100ms,
-			color 100ms;
-	}
-	.mode-tab.active {
-		background: #fff;
-		color: var(--motm-text);
-		box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-	}
-
-	.shortcuts {
-		display: flex;
-		gap: 6px;
-	}
-	.shortcut-btn {
-		flex: 1;
-		padding: 5px 8px;
-		border: 1.5px solid var(--motm-border);
-		border-radius: 6px;
-		font-size: 11.5px;
-		font-weight: 600;
-		font-family: inherit;
-		background: #fff;
-		color: var(--motm-text-muted);
-		cursor: pointer;
-		transition:
-			border-color 120ms,
-			color 120ms;
-		text-align: center;
-	}
-	.shortcut-btn:hover {
-		border-color: var(--motm-pink);
-		color: var(--motm-text);
-	}
-	.shortcut-btn.active {
-		border-color: var(--motm-pink);
-		color: var(--motm-pink-dark);
-		background: var(--motm-pink-light);
-	}
-
-	.picker {
-		display: flex;
-		align-items: center;
-		gap: 6px;
-	}
-	.picker-nav {
-		width: 28px;
-		height: 28px;
-		border: 1px solid var(--motm-border);
-		border-radius: 6px;
-		background: #fff;
-		color: var(--motm-text-muted);
-		font-size: 14px;
-		cursor: pointer;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		flex-shrink: 0;
-		transition: border-color 120ms;
-	}
-	.picker-nav:hover {
-		border-color: var(--motm-pink);
-		color: var(--motm-text);
-	}
-
-	/* The label is now a Popover.Trigger styled to match the old span */
-	:global(.picker-label-btn) {
-		flex: 1;
-		text-align: center;
-		font-size: 12.5px;
-		font-weight: 500;
-		color: var(--motm-text);
-		line-height: 1.35;
-		padding: 4px 6px;
-		background: #fff;
-		border: 1px solid var(--motm-border);
-		border-radius: 6px;
-		min-height: 28px;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		gap: 5px;
-		cursor: pointer;
-		font-family: inherit;
-		transition: border-color 120ms;
-		width: 100%;
-	}
-	:global(.picker-label-btn:hover) {
-		border-color: var(--motm-pink);
-	}
-	:global(.picker-label-btn svg) {
-		flex-shrink: 0;
-		color: var(--motm-text-muted);
-	}
-
-	/* Tint the selected day and today indicator to motm pink */
-	:global(.motm-cal [data-selected] > *) {
-		background-color: var(--motm-pink) !important;
-		color: #fff !important;
-	}
-	:global(.motm-cal [data-today]:not([data-selected]) > *) {
-		background-color: var(--motm-pink-light) !important;
-		color: var(--motm-pink-dark) !important;
 	}
 
 	.preview-box {

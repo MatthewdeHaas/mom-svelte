@@ -2,8 +2,17 @@
 	import { resolve } from '$app/paths';
 	import type { PageData, ActionData } from './$types';
 	import { enhance } from '$app/forms';
+	import DateSelector from '$lib/components/date-selector.svelte';
 
 	const { data, form }: { data: PageData; form: ActionData } = $props();
+
+	// Writable: the selector edits these, and they follow the form result or the loaded order.
+	let servingDate = $derived(
+		(form?.values?.serving_date as string | undefined) ?? toInputDate(data.order.serving_date)
+	);
+	let shipmentDate = $derived(
+		(form?.values?.shipment_date as string | undefined) ?? toInputDate(data.order.shipment_date)
+	);
 
 	const MEAL_CATEGORIES = ['Breakfast', 'Lunch', 'Snack', 'Dinner'];
 
@@ -209,12 +218,11 @@
 					<div class="field-row">
 						<div class="field">
 							<label for="serving_date">Serving date</label>
-							<input
+							<DateSelector
 								id="serving_date"
 								name="serving_date"
-								type="date"
-								class:error={form?.errors?.serving_date}
-								value={form?.values?.serving_date ?? toInputDate(data.order.serving_date)}
+								bind:from={servingDate}
+								hasError={!!form?.errors?.serving_date}
 								disabled={isTerminal}
 							/>
 							{#if form?.errors?.serving_date}
@@ -224,12 +232,11 @@
 
 						<div class="field">
 							<label for="shipment_date">Shipment date</label>
-							<input
+							<DateSelector
 								id="shipment_date"
 								name="shipment_date"
-								type="date"
-								class:error={form?.errors?.shipment_date}
-								value={form?.values?.shipment_date ?? toInputDate(data.order.shipment_date)}
+								bind:from={shipmentDate}
+								hasError={!!form?.errors?.shipment_date}
 								disabled={isTerminal}
 							/>
 							{#if form?.errors?.shipment_date}
@@ -495,7 +502,6 @@
 	}
 
 	input[type='number'],
-	input[type='date'],
 	select,
 	textarea {
 		padding: 8px 11px;
