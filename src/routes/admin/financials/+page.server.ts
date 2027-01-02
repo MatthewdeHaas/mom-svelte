@@ -33,19 +33,26 @@ export const actions: Actions = {
 	invoice: async ({ request, locals }) => {
 		const caller = callerFromLocals(locals);
 		const form = await request.formData();
-		const company_id = form.get('company_id') as string;
+		const companyIds = form
+			.getAll('company_id')
+			.filter((v): v is string => typeof v === 'string' && v !== '');
 		const from = form.get('from') as string;
 		const to = form.get('to') as string;
 
-		if (!company_id || !from || !to) {
-			return fail(400, { action: 'invoice', error: 'Company and date range are required' });
+		if (companyIds.length === 0 || !from || !to) {
+			return fail(400, {
+				action: 'invoice',
+				error: 'Choose at least one company and a date range'
+			});
 		}
 
-		const invoice = await getInvoiceData(company_id, from, to, caller);
-		if (!invoice) {
+		// One invoice per company, in the order they were picked.
+		const results = await Promise.all(companyIds.map((id) => getInvoiceData(id, from, to, caller)));
+		const invoices = results.filter((inv) => inv !== null);
+		if (invoices.length !== companyIds.length) {
 			return fail(404, { action: 'invoice', error: 'Company not found' });
 		}
 
-		return { action: 'invoice', success: true, invoice, from, to };
+		return { action: 'invoice', success: true, invoices, from, to };
 	}
 };

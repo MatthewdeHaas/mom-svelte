@@ -3,10 +3,12 @@
 	import { enhance } from '$app/forms';
 	import Pagination from '$lib/components/Pagination.svelte';
 	import DateSelector, { RANGE_TABS } from '$lib/components/date-selector.svelte';
+	import MultiSearchSelect from '$lib/components/multi-search-select.svelte';
+	import type { InvoiceSummary } from '$lib/server/queries/_rust-dispatch/financials';
 
 	const { data, form }: { data: PageData; form: ActionData } = $props();
 
-	let invoiceCompany = $state('');
+	let invoiceCompanies = $state<string[]>([]);
 	let invoiceFrom = $state('');
 	let invoiceTo = $state('');
 
@@ -30,9 +32,7 @@
 		return '#16A34A';
 	}
 
-	function downloadCsv() {
-		if (!form?.invoice) return;
-		const invoice = form.invoice;
+	function downloadCsv(invoice: InvoiceSummary, from: string, to: string) {
 		const header = 'Date,Recipe,Qty,Unit Price,Line Total';
 		const rows = invoice.line_items.map(
 			(item) =>
@@ -46,7 +46,7 @@
 		const url = URL.createObjectURL(blob);
 		const a = document.createElement('a');
 		a.href = url;
-		a.download = `invoice-${invoice.company_name.toLowerCase().replace(/\s+/g, '-')}-${form.from}-to-${form.to}.csv`;
+		a.download = `invoice-${invoice.company_name.toLowerCase().replace(/\s+/g, '-')}-${from}-to-${to}.csv`;
 		a.click();
 		URL.revokeObjectURL(url);
 	}
@@ -59,7 +59,8 @@
 
 <div class="sections">
 	<!-- Section A: Invoice Generator -->
-	<div class="section-card">
+	<!-- Visible overflow: the company menu drops below this card. -->
+	<div class="section-card invoice-card">
 		<div class="section-header">
 			<div class="section-title">Invoice Generator</div>
 			<div class="section-subtitle">Generates from confirmed and fulfilled orders only</div>
@@ -70,14 +71,16 @@
 		{/if}
 
 		<form method="POST" action="?/invoice" use:enhance class="invoice-form">
-			<div class="field">
-				<label for="inv-company">Company</label>
-				<select id="inv-company" name="company_id" bind:value={invoiceCompany}>
-					<option value="">Select company...</option>
-					{#each data.companies as company (company.id)}
-						<option value={company.id}>{company.name}</option>
-					{/each}
-				</select>
+			<div class="field company-field">
+				<span class="field-label">Companies</span>
+				<MultiSearchSelect
+					options={data.companies}
+					bind:value={invoiceCompanies}
+					name="company_id"
+					bulk
+					placeholder="Search companies…"
+					emptyLabel="No company matches"
+				/>
 			</div>
 			<div class="field period-field">
 				<span class="field-label">Period</span>
@@ -92,57 +95,67 @@
 			<button
 				type="submit"
 				class="generate-btn"
-				disabled={!invoiceCompany || !invoiceFrom || !invoiceTo}
+				disabled={invoiceCompanies.length === 0 || !invoiceFrom || !invoiceTo}
 			>
 				Generate
 			</button>
 		</form>
 
-		{#if form?.action === 'invoice' && form.success && form.invoice}
-			<div class="invoice-preview">
-				<div class="invoice-header">
-					<div class="invoice-company">{form.invoice.company_name}</div>
-					{#if form.invoice.shipping_address}
-						<div class="invoice-address">{form.invoice.shipping_address}</div>
-					{/if}
-					<div class="invoice-period">Period: {formatDate(form.from)} — {formatDate(form.to)}</div>
-				</div>
+		{#if form?.action === 'invoice' && form.success}
+			{#each form.invoices as invoice, n (n)}
+				<div class="invoice-preview">
+					<div class="invoice-header">
+						<div class="invoice-company">{invoice.company_name}</div>
+						{#if invoice.shipping_address}
+							<div class="invoice-address">{invoice.shipping_address}</div>
+						{/if}
+						<div class="invoice-period">
+							Period: {formatDate(form.from)} — {formatDate(form.to)}
+						</div>
+					</div>
 
-				{#if form.invoice.line_items.length === 0}
-					<div class="empty-state">
-						No confirmed or fulfilled orders with pricing found for this period
-					</div>
-				{:else}
-					<table>
-						<thead>
-							<tr>
-								<th>Date</th>
-								<th>Recipe</th>
-								<th class="right">Qty</th>
-								<th class="right">Unit Price</th>
-								<th class="right">Line Total</th>
-							</tr>
-						</thead>
-						<tbody>
-							{#each form.invoice.line_items as item, i (i)}
+					{#if invoice.line_items.length === 0}
+						<div class="empty-state">
+							No confirmed or fulfilled orders with pricing found for this period
+						</div>
+					{:else}
+						<table>
+							<thead>
 								<tr>
-									<td class="td-muted">{formatDate(item.serving_date)}</td>
-									<td style="font-weight: 500;">{item.recipe_name}</td>
-									<td class="right td-muted">{item.amount}</td>
-									<td class="right td-muted">{formatCurrency(item.unit_price)}</td>
-									<td class="right">{formatCurrency(item.line_total)}</td>
+									<th>Date</th>
+									<th>Recipe</th>
+									<th class="right">Qty</th>
+									<th class="right">Unit Price</th>
+									<th class="right">Line Total</th>
 								</tr>
-							{/each}
-						</tbody>
-					</table>
-					<div class="invoice-subtotal">
-						<span>Subtotal: {formatCurrency(form.invoice.subtotal)}</span>
-					</div>
-					<div class="invoice-actions">
-						<button type="button" class="csv-btn" onclick={downloadCsv}> Download CSV </button>
-					</div>
-				{/if}
-			</div>
+							</thead>
+							<tbody>
+								{#each invoice.line_items as item, i (i)}
+									<tr>
+										<td class="td-muted">{formatDate(item.serving_date)}</td>
+										<td style="font-weight: 500;">{item.recipe_name}</td>
+										<td class="right td-muted">{item.amount}</td>
+										<td class="right td-muted">{formatCurrency(item.unit_price)}</td>
+										<td class="right">{formatCurrency(item.line_total)}</td>
+									</tr>
+								{/each}
+							</tbody>
+						</table>
+						<div class="invoice-subtotal">
+							<span>Subtotal: {formatCurrency(invoice.subtotal)}</span>
+						</div>
+						<div class="invoice-actions">
+							<button
+								type="button"
+								class="csv-btn"
+								onclick={() => downloadCsv(invoice, form.from, form.to)}
+							>
+								Download CSV
+							</button>
+						</div>
+					{/if}
+				</div>
+			{/each}
 		{/if}
 	</div>
 
@@ -227,6 +240,12 @@
 		border-radius: 10px;
 		overflow: hidden;
 	}
+	.invoice-card {
+		overflow: visible;
+	}
+	.invoice-card > .section-header {
+		border-radius: 10px 10px 0 0;
+	}
 	.section-header {
 		padding: 16px 20px;
 		border-bottom: 1px solid var(--motm-border);
@@ -304,11 +323,6 @@
 		flex-direction: column;
 		gap: 4px;
 	}
-	.field label {
-		font-size: 11.5px;
-		font-weight: 600;
-		color: var(--motm-text);
-	}
 	.period-field {
 		flex: 1;
 		min-width: 280px;
@@ -318,18 +332,9 @@
 		font-weight: 600;
 		color: var(--motm-text);
 	}
-	.field select {
-		padding: 7px 9px;
-		border: 1px solid var(--motm-border);
-		border-radius: 7px;
-		font-size: 12.5px;
-		font-family: inherit;
-		color: var(--motm-text);
-		background: #fff;
-		outline: none;
-	}
-	.field select:focus {
-		border-color: var(--motm-pink);
+	.company-field {
+		flex: 2;
+		min-width: 320px;
 	}
 	.generate-btn {
 		padding: 8px 16px;
