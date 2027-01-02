@@ -2,6 +2,7 @@
 	import type { PageData, ActionData } from './$types';
 	import { enhance } from '$app/forms';
 	import Pagination from '$lib/components/Pagination.svelte';
+	import DateSelector, { RANGE_TABS } from '$lib/components/date-selector.svelte';
 
 	const { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -78,13 +79,15 @@
 					{/each}
 				</select>
 			</div>
-			<div class="field">
-				<label for="inv-from">From</label>
-				<input id="inv-from" type="date" name="from" bind:value={invoiceFrom} />
-			</div>
-			<div class="field">
-				<label for="inv-to">To</label>
-				<input id="inv-to" type="date" name="to" bind:value={invoiceTo} />
+			<div class="field period-field">
+				<span class="field-label">Period</span>
+				<DateSelector
+					bind:from={invoiceFrom}
+					bind:to={invoiceTo}
+					tabs={RANGE_TABS}
+					name="from"
+					toName="to"
+				/>
 			</div>
 			<button
 				type="submit"
@@ -306,8 +309,16 @@
 		font-weight: 600;
 		color: var(--motm-text);
 	}
-	.field select,
-	.field input[type='date'] {
+	.period-field {
+		flex: 1;
+		min-width: 280px;
+	}
+	.field-label {
+		font-size: 11.5px;
+		font-weight: 600;
+		color: var(--motm-text);
+	}
+	.field select {
 		padding: 7px 9px;
 		border: 1px solid var(--motm-border);
 		border-radius: 7px;
@@ -317,8 +328,7 @@
 		background: #fff;
 		outline: none;
 	}
-	.field select:focus,
-	.field input[type='date']:focus {
+	.field select:focus {
 		border-color: var(--motm-pink);
 	}
 	.generate-btn {

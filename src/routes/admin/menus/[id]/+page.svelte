@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import type { PageData, ActionData } from './$types';
 	import { enhance } from '$app/forms';
+	import DateSelector from '$lib/components/date-selector.svelte';
 
 	const { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -16,6 +17,19 @@
 	];
 
 	const MEAL_CATEGORIES = ['Breakfast', 'Lunch', 'Snack', 'Dinner'];
+
+	// Writable: the selector edits these. After a failed save the submitted values win.
+	const isoDay = (d: string | Date | null) => (d ? new Date(d).toISOString().slice(0, 10) : '');
+	let startDate = $derived(
+		form?.action === 'updateDetails'
+			? ((form?.values?.start_date as string | undefined) ?? isoDay(data.menu.start_date))
+			: isoDay(data.menu.start_date)
+	);
+	let endDate = $derived(
+		form?.action === 'updateDetails'
+			? ((form?.values?.end_date as string | undefined) ?? isoDay(data.menu.end_date))
+			: isoDay(data.menu.end_date)
+	);
 
 	let activeWeek = $state(1);
 
@@ -193,18 +207,11 @@
 					<label for="start_date">
 						Start date <span class="label-optional">(optional)</span>
 					</label>
-					<input
+					<DateSelector
 						id="start_date"
 						name="start_date"
-						type="date"
-						value={form?.action === 'updateDetails'
-							? (form?.values?.start_date ??
-								(data.menu.start_date
-									? new Date(data.menu.start_date).toISOString().slice(0, 10)
-									: ''))
-							: data.menu.start_date
-								? new Date(data.menu.start_date).toISOString().slice(0, 10)
-								: ''}
+						bind:from={startDate}
+						clearable
 						disabled={!data.menu.is_active}
 					/>
 				</div>
@@ -212,17 +219,12 @@
 					<label for="end_date">
 						End date <span class="label-optional">(optional)</span>
 					</label>
-					<input
+					<DateSelector
 						id="end_date"
 						name="end_date"
-						type="date"
-						class:error={form?.action === 'updateDetails' && form?.errors?.end_date}
-						value={form?.action === 'updateDetails'
-							? (form?.values?.end_date ??
-								(data.menu.end_date ? new Date(data.menu.end_date).toISOString().slice(0, 10) : ''))
-							: data.menu.end_date
-								? new Date(data.menu.end_date).toISOString().slice(0, 10)
-								: ''}
+						bind:from={endDate}
+						hasError={form?.action === 'updateDetails' && !!form?.errors?.end_date}
+						clearable
 						disabled={!data.menu.is_active}
 					/>
 					{#if form?.action === 'updateDetails' && form?.errors?.end_date}
@@ -564,8 +566,7 @@
 		font-size: 12px;
 		color: #a32d2d;
 	}
-	input[type='text'],
-	input[type='date'] {
+	input[type='text'] {
 		padding: 8px 11px;
 		border: 1px solid var(--motm-border);
 		border-radius: 7px;

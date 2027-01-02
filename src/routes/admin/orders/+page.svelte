@@ -14,7 +14,7 @@
 		type OrderListFilters
 	} from '$lib/utils/order-filters';
 	import Pagination from '$lib/components/Pagination.svelte';
-	import WeekFilter from '$lib/components/week-filter.svelte';
+	import DateSelector, { RANGE_TABS } from '$lib/components/date-selector.svelte';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog/index.js';
 
 	const { data, form }: { data: PageData; form: ActionData } = $props();
@@ -97,22 +97,6 @@
 		filters.q = (e.target as HTMLInputElement).value;
 		clearTimeout(debounceTimer);
 		debounceTimer = setTimeout(applyFilters, 300);
-	}
-
-	// Week picker: sets the from/to pair for one date field to a Mon–Sun week.
-	function setWeek(field: 'serving' | 'shipment', from: string, to: string) {
-		if (field === 'serving') {
-			filters.serving_from = from;
-			filters.serving_to = to;
-		} else {
-			filters.shipment_from = from;
-			filters.shipment_to = to;
-		}
-		applyFilters();
-	}
-
-	function clearWeek(field: 'serving' | 'shipment') {
-		setWeek(field, '', '');
 	}
 
 	function clearFilters() {
@@ -233,43 +217,25 @@
 		<!-- Shipment date range -->
 		<div class="filter-group">
 			<span class="filter-label">Shipment date</span>
-			<WeekFilter
-				from={filters.shipment_from}
-				to={filters.shipment_to}
-				onPick={(f, t) => setWeek('shipment', f, t)}
-				onClear={() => clearWeek('shipment')}
+			<DateSelector
+				bind:from={filters.shipment_from}
+				bind:to={filters.shipment_to}
+				tabs={RANGE_TABS}
+				clearable
+				onChange={applyFilters}
 			/>
-			<div class="date-range">
-				<div class="date-row">
-					<p class="date-range-label">From</p>
-					<input type="date" bind:value={filters.shipment_from} onchange={applyFilters} />
-				</div>
-				<div class="date-row">
-					<p class="date-range-label">To</p>
-					<input type="date" bind:value={filters.shipment_to} onchange={applyFilters} />
-				</div>
-			</div>
 		</div>
 
 		<!-- Serving date range -->
 		<div class="filter-group">
 			<span class="filter-label">Serving date</span>
-			<WeekFilter
-				from={filters.serving_from}
-				to={filters.serving_to}
-				onPick={(f, t) => setWeek('serving', f, t)}
-				onClear={() => clearWeek('serving')}
+			<DateSelector
+				bind:from={filters.serving_from}
+				bind:to={filters.serving_to}
+				tabs={RANGE_TABS}
+				clearable
+				onChange={applyFilters}
 			/>
-			<div class="date-range">
-				<div class="date-row">
-					<p class="date-range-label">From</p>
-					<input type="date" bind:value={filters.serving_from} onchange={applyFilters} />
-				</div>
-				<div class="date-row">
-					<p class="date-range-label">To</p>
-					<input type="date" bind:value={filters.serving_to} onchange={applyFilters} />
-				</div>
-			</div>
 		</div>
 
 		<!-- Order source -->
@@ -751,46 +717,6 @@
 		color: var(--motm-text);
 		margin-bottom: 8px;
 		display: block;
-	}
-
-	input[type='date'] {
-		width: 100%;
-		padding: 6px 8px;
-		border: 1px solid var(--motm-border);
-		border-radius: 7px;
-		font-size: 12.5px;
-		font-family: inherit;
-		color: var(--motm-text);
-		background: #fff;
-		outline: none;
-		transition: border-color 120ms;
-		box-sizing: border-box;
-	}
-	input[type='date']:focus {
-		border-color: var(--motm-pink);
-	}
-
-	.date-range {
-		display: flex;
-		flex-direction: column;
-		gap: 8px;
-		margin-top: 14px;
-	}
-	.date-row {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-	}
-	.date-range-label {
-		width: 36px;
-		flex-shrink: 0;
-		font-size: 11.5px;
-		color: var(--motm-text-muted);
-		margin: 0;
-	}
-	.date-row input[type='date'] {
-		flex: 1;
-		min-width: 0;
 	}
 
 	/* Multi-select dropdowns (collapsed by default) */
