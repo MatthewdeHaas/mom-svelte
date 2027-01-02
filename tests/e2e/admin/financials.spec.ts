@@ -57,4 +57,20 @@ test.describe('Financials company picker', () => {
 		await expect(adminPage.locator('.invoice-preview')).toHaveCount(companyCount);
 		await expect(adminPage.locator('.invoice-preview').first()).toContainText('Period:');
 	});
+
+	test('the company menu is not clipped by its card', async ({ adminPage }) => {
+		await adminPage.goto('/admin/financials');
+		await adminPage.getByRole('combobox', { name: 'Search companies…' }).click();
+
+		// The menu drops below the invoice card. Its bottom edge must be the
+		// element on top at that point, not the card or the next section behind it.
+		const menu = adminPage.locator('.msel .menu');
+		await expect(menu).toBeVisible();
+		const topmostIsMenu = await menu.evaluate((el) => {
+			const r = el.getBoundingClientRect();
+			const hit = document.elementFromPoint(r.left + r.width / 2, r.bottom - 4);
+			return !!hit && el.contains(hit);
+		});
+		expect(topmostIsMenu, 'menu bottom edge is covered or clipped').toBe(true);
+	});
 });

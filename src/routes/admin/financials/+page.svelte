@@ -59,7 +59,8 @@
 
 <div class="sections">
 	<!-- Section A: Invoice Generator -->
-	<div class="section-card">
+	<!-- Visible overflow: the company menu drops below this card. -->
+	<div class="section-card invoice-card">
 		<div class="section-header">
 			<div class="section-title">Invoice Generator</div>
 			<div class="section-subtitle">Generates from confirmed and fulfilled orders only</div>
@@ -238,6 +239,12 @@
 		border: 1px solid var(--motm-border);
 		border-radius: 10px;
 		overflow: hidden;
+	}
+	.invoice-card {
+		overflow: visible;
+	}
+	.invoice-card > .section-header {
+		border-radius: 10px 10px 0 0;
 	}
 	.section-header {
 		padding: 16px 20px;
