@@ -37,8 +37,8 @@
 
 {#if data.orders.length === 0}
 	<p class="empty">
-		No orders yet. <a href={resolve('/client/menu')} style="color:#C9718A;">Browse the menu</a> to place
-		your first order.
+		No orders yet. <a href={resolve('/client/menu')} style="color:#C9718A;">Browse the menu</a> to
+		place your first order.
 	</p>
 {:else}
 	<table>

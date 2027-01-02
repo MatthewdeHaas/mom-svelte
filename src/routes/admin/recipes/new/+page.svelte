@@ -162,10 +162,10 @@
 							clip-rule="evenodd"
 						/>
 					</svg>
-					<span
-						><strong>Re-importing a recipe replaces its ingredient list entirely.</strong> Ingredients
-						not in the file will be removed from that recipe.</span
-					>
+					<span>
+						<strong>Re-importing a recipe replaces its ingredient list entirely.</strong>
+						Ingredients not in the file will be removed from that recipe.
+					</span>
 				</div>
 			{/if}
 
@@ -203,7 +203,12 @@
 					<div class="table-wrap" style="margin-top: 0;">
 						<table class="warning-table">
 							<thead>
-								<tr><th>Row</th><th>Your ingredient</th><th>Existing match</th><th>Score</th></tr>
+								<tr>
+									<th>Row</th>
+									<th>Your ingredient</th>
+									<th>Existing match</th>
+									<th>Score</th>
+								</tr>
 							</thead>
 							<tbody>
 								{#each warnings as w, i (i)}
@@ -230,13 +235,18 @@
 			{#if parseErrors?.length}
 				<div>
 					<p style="font-size: 12.5px; font-weight: 600; color: #B91C1C; margin: 0 0 6px;">
-						{parseErrors.length} validation {parseErrors.length === 1 ? 'error' : 'errors'} — nothing
-						was imported
+						{parseErrors.length} validation {parseErrors.length === 1 ? 'error' : 'errors'} —
+						nothing was imported
 					</p>
 					<div class="table-wrap" style="margin-top: 0;">
 						<table class="error-table">
 							<thead>
-								<tr><th>Row</th><th>Field</th><th>Error</th><th>Raw value</th></tr>
+								<tr>
+									<th>Row</th>
+									<th>Field</th>
+									<th>Error</th>
+									<th>Raw value</th>
+								</tr>
 							</thead>
 							<tbody>
 								{#each parseErrors as err, i (i)}
@@ -313,8 +323,9 @@
 							/>
 						</svg>
 						<span class="drop-filename">{importFile.name}</span>
-						<span class="drop-meta">{(importFile.size / 1024).toFixed(1)} KB · click to change</span
-						>
+						<span class="drop-meta">
+							{(importFile.size / 1024).toFixed(1)} KB · click to change
+						</span>
 					{:else}
 						<svg
 							viewBox="0 0 20 20"
@@ -347,47 +358,53 @@
 					<summary
 						style="cursor: pointer; user-select: none; font-weight: 600; color: var(--motm-text-muted); list-style: none; display: flex; align-items: center; gap: 4px;"
 					>
-						<svg viewBox="0 0 20 20" fill="currentColor" width="12" height="12"
-							><path
+						<svg viewBox="0 0 20 20" fill="currentColor" width="12" height="12">
+							<path
 								fill-rule="evenodd"
 								d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z"
 								clip-rule="evenodd"
-							/></svg
-						>
+							/>
+						</svg>
 						Expected column format
 					</summary>
 					<div class="table-wrap">
 						<table class="spec-table">
 							<thead>
-								<tr><th>Column</th><th>Required</th><th>Notes</th></tr>
+								<tr>
+									<th>Column</th>
+									<th>Required</th>
+									<th>Notes</th>
+								</tr>
 							</thead>
 							<tbody>
-								<tr
-									><td>Recipe</td><td><span class="badge badge-req">Required</span></td><td
-										>Rows with the same name form one recipe</td
-									></tr
-								>
-								<tr
-									><td>Ingredient</td><td><span class="badge badge-opt">Optional</span></td><td
-										>Leave blank for a recipe with no ingredients</td
-									></tr
-								>
-								<tr
-									><td>Amount</td><td><span class="badge badge-opt">Optional</span></td><td
-										>Positive decimal — required if Ingredient is set</td
-									></tr
-								>
-								<tr
-									><td>Unit</td><td><span class="badge badge-opt">Optional</span></td><td
-										>kg, g, ml — required if Ingredient is set</td
-									></tr
-								>
-								<tr
-									><td>Allergens</td><td><span class="badge badge-opt">Optional</span></td><td
-										>Comma-separated: <code>Dairy, Gluten</code>. You can also leave the Allergens
-										column out entirely.</td
-									></tr
-								>
+								<tr>
+									<td>Recipe</td>
+									<td><span class="badge badge-req">Required</span></td>
+									<td>Rows with the same name form one recipe</td>
+								</tr>
+								<tr>
+									<td>Ingredient</td>
+									<td><span class="badge badge-opt">Optional</span></td>
+									<td>Leave blank for a recipe with no ingredients</td>
+								</tr>
+								<tr>
+									<td>Amount</td>
+									<td><span class="badge badge-opt">Optional</span></td>
+									<td>Positive decimal — required if Ingredient is set</td>
+								</tr>
+								<tr>
+									<td>Unit</td>
+									<td><span class="badge badge-opt">Optional</span></td>
+									<td>kg, g, ml — required if Ingredient is set</td>
+								</tr>
+								<tr>
+									<td>Allergens</td>
+									<td><span class="badge badge-opt">Optional</span></td>
+									<td>
+										Comma-separated: <code>Dairy, Gluten</code>. You can also leave the Allergens
+										column out entirely.
+									</td>
+								</tr>
 							</tbody>
 						</table>
 					</div>

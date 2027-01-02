@@ -25,9 +25,9 @@
 			name="name"
 			type="text"
 			placeholder="Full name"
-			value={form?.action === 'create'
-				? ((form?.values as Record<string, string>)?.name ?? '')
-				: ''}
+			value={
+				form?.action === 'create' ? ((form?.values as Record<string, string>)?.name ?? '') : ''
+			}
 			class:error={form?.action === 'create' && form?.errors?.name}
 			required
 		/>

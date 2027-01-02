@@ -80,8 +80,10 @@
 	<span
 		class="status-badge"
 		style="background: {statusConfig[data.order.status].bg}; color: {statusConfig[data.order.status]
-			.color};">{statusConfig[data.order.status].label}</span
+			.color};"
 	>
+		{statusConfig[data.order.status].label}
+	</span>
 </div>
 
 <!-- Action strips -->
@@ -93,8 +95,10 @@
 			viewBox="0 0 24 24"
 			fill="none"
 			stroke="currentColor"
-			stroke-width="2.5"><path d="M20 6 9 17l-5-5" /></svg
+			stroke-width="2.5"
 		>
+			<path d="M20 6 9 17l-5-5" />
+		</svg>
 		Order updated
 	</div>
 {/if}
@@ -106,8 +110,10 @@
 			viewBox="0 0 24 24"
 			fill="none"
 			stroke="currentColor"
-			stroke-width="2.5"><path d="M20 6 9 17l-5-5" /></svg
+			stroke-width="2.5"
 		>
+			<path d="M20 6 9 17l-5-5" />
+		</svg>
 		Status set to {statusConfig[form.status as keyof typeof statusConfig].label}
 	</div>
 {/if}
@@ -173,11 +179,10 @@
 
 					<div class="field-row">
 						<div class="field">
-							<label for="portion_size"
-								>Portion Size <span style="font-weight: 400; color: var(--motm-text-muted);"
-									>(optional)</span
-								></label
-							>
+							<label for="portion_size">
+								Portion Size
+								<span style="font-weight: 400; color: var(--motm-text-muted);">(optional)</span>
+							</label>
 							<input
 								id="portion_size"
 								name="portion_size"
@@ -194,10 +199,9 @@
 						</div>
 
 						<div class="field">
-							<label for="day"
-								>Day <span style="font-weight: 400; color: var(--motm-text-muted);">(1-7)</span
-								></label
-							>
+							<label for="day">
+								Day <span style="font-weight: 400; color: var(--motm-text-muted);">(1-7)</span>
+							</label>
 							<input
 								id="day"
 								name="day"
@@ -283,15 +287,15 @@
 					</div>
 
 					<div class="field">
-						<label for="client"
-							>Client <span
-								style="font-weight: 400; color: var(--motm-text-muted); margin-left: 4px;"
-								>(optional)</span
-							></label
-						>
-						<textarea id="client" name="client" rows="2" disabled={isTerminal}
-							>{form?.values?.client ?? data.order.client ?? ''}</textarea
-						>
+						<label for="client">
+							Client
+							<span style="font-weight: 400; color: var(--motm-text-muted); margin-left: 4px;">
+								(optional)
+							</span>
+						</label>
+						<textarea id="client" name="client" rows="2" disabled={isTerminal}>{
+							form?.values?.client ?? data.order.client ?? ''
+						}</textarea>
 					</div>
 				</div>
 

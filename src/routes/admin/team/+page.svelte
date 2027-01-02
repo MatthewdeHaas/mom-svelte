@@ -66,9 +66,9 @@
 				</p>
 				<p class="pw">
 					<code>{form.password}</code>
-					<button type="button" onclick={() => copyPassword(form.password ?? '')}
-						>{copied ? 'Copied' : 'Copy'}</button
-					>
+					<button type="button" onclick={() => copyPassword(form.password ?? '')}>
+						{copied ? 'Copied' : 'Copy'}
+					</button>
 				</p>
 			</div>
 		{:else}
@@ -91,19 +91,20 @@
 			{#each data.admins as admin (admin.id)}
 				{@const isMe = admin.id === data.meId}
 				<tr>
-					<td
-						>{admin.email}{#if isMe}
-							<span class="you">(you)</span>{/if}</td
-					>
+					<td>
+						{admin.email}{#if isMe}
+							<span class="you">(you)</span>
+						{/if}
+					</td>
 					<td>{admin.name}</td>
 					<td>{fmt(admin.createdAt)}</td>
 					<td class="actions-col">
 						{#if !data.isOwner}
 							<!-- operators can't change the team -->
 						{:else if isMe}
-							<button type="button" disabled title="You cannot remove your own admin access"
-								>Remove</button
-							>
+							<button type="button" disabled title="You cannot remove your own admin access">
+								Remove
+							</button>
 						{:else if confirmId === admin.id}
 							<form
 								method="POST"

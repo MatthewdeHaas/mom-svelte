@@ -107,8 +107,9 @@
 							name="name"
 							type="text"
 							bind:value={nameValue}
-							class:error={form?.action === 'update' &&
-								(form?.errors as Record<string, string>)?.name}
+							class:error={
+								form?.action === 'update' && (form?.errors as Record<string, string>)?.name
+							}
 							disabled={!person.active}
 							required
 						/>

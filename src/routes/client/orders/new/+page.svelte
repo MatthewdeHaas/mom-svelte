@@ -123,8 +123,7 @@
 					name="client_note"
 					rows="3"
 					placeholder="Any special instructions or dietary notes…"
-					>{values?.client_note ?? ''}</textarea
-				>
+					>{values?.client_note ?? ''}</textarea>
 			</div>
 		</div>
 

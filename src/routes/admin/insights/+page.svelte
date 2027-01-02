@@ -143,12 +143,12 @@
 			<DateSelector bind:from={rangeFrom} bind:to={rangeTo} tabs={RANGE_TABS} />
 		</div>
 		<div class="granularity-toggle">
-			<button class:active={granularity === 'daily'} onclick={() => (granularity = 'daily')}
-				>Daily</button
-			>
-			<button class:active={granularity === 'weekly'} onclick={() => (granularity = 'weekly')}
-				>Weekly</button
-			>
+			<button class:active={granularity === 'daily'} onclick={() => (granularity = 'daily')}>
+				Daily
+			</button>
+			<button class:active={granularity === 'weekly'} onclick={() => (granularity = 'weekly')}>
+				Weekly
+			</button>
 		</div>
 	</div>
 </div>
@@ -292,9 +292,8 @@
 		{#if attendance.data?.trend && attendance.data.trend.length > 0}
 			{#if overallAttendance !== null}
 				<p style="font-size: 13px; color: var(--motm-text-muted); margin-bottom: 12px;">
-					Overall: <strong style="color: var(--motm-text); font-size: 18px;"
-						>{overallAttendance}%</strong
-					>
+					Overall:
+					<strong style="color: var(--motm-text); font-size: 18px;">{overallAttendance}%</strong>
 				</p>
 			{/if}
 			<LineChart
